@@ -1,0 +1,27 @@
+[project]
+name = "xomchat"
+version = "0.1.0"
+description = "XómChat - ứng dụng chat web kiểu messenger cổ điển (FastAPI + React)"
+requires-python = ">=3.10"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tên lớp lỗi (BadRequest, NotFound, ...) do đặc tả quy định, không có hậu tố Error.
+"server/xomchat/errors.py" = ["N818"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["xomchat"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Chặn test treo (vd. chờ frame WebSocket không bao giờ tới): quá 60 s là fail.
+timeout = 60
+pythonpath = ["server", "."]
+testpaths = ["server/tests", "demos/tests"]

@@ -1,0 +1,6 @@
+# XómChat - phụ thuộc chạy (runtime). Yêu cầu Python >= 3.10.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy[asyncio]>=2.0
+aiosqlite>=0.20
+pydantic>=2.0

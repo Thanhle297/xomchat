@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query, Response
 from ..deps import CtxDep, DbDep, UserDep
 from ..schemas import ConversationOut, RoomCreateIn, RoomJoinOut, RoomOut
 from ..services import conversations
+from .conversations import ConvId
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
@@ -34,7 +35,7 @@ async def create_room(
 
 @router.post("/{conv_id}/join")
 async def join_room(
-    conv_id: int, user: UserDep, ctx: CtxDep, db: DbDep
+    conv_id: ConvId, user: UserDep, ctx: CtxDep, db: DbDep
 ) -> RoomJoinOut:
     """Vào phòng, nhận hội thoại và danh sách thành viên."""
     return await conversations.join_room(ctx, db, user, conv_id)
@@ -42,7 +43,7 @@ async def join_room(
 
 @router.post("/{conv_id}/leave", status_code=204)
 async def leave_room(
-    conv_id: int, user: UserDep, ctx: CtxDep, db: DbDep
+    conv_id: ConvId, user: UserDep, ctx: CtxDep, db: DbDep
 ) -> Response:
     """Rời phòng."""
     await conversations.leave_room(ctx, db, user, conv_id)

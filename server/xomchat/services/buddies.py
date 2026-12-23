@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..errors import BadRequest, Conflict, NotFound
 from ..models import DEFAULT_GROUP_NAME, Buddy, User
 from ..schemas import BuddyListOut, BuddyOut
-from .common import dump, emit, require_user, user_out
+from .common import dump, emit, release, require_user, user_out
 from .context import ServiceContext
 
 
@@ -30,20 +31,50 @@ async def _make_friends(
     """Biến lời mời ``inviter -> invitee`` thành quan hệ bạn hai chiều.
 
     Tạo/cập nhật đúng 2 dòng ``accepted``, commit, rồi báo ``buddy.update`` cho
-    cả hai bên.
+    cả hai bên. Yêu cầu song song đã ghi trước -> ``Conflict``.
     """
-    for owner, other in ((inviter, invitee), (invitee, inviter)):
+    pairs = ((inviter, invitee), (invitee, inviter))
+    try:
+        for owner, other in pairs:
+            row = await _get_row(db, owner.id, other.id)
+            if row is None:
+                db.add(Buddy(user_id=owner.id, buddy_id=other.id, state="accepted",
+                             group_name=DEFAULT_GROUP_NAME))
+            else:
+                row.state = "accepted"
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise Conflict("Quan hệ bạn bè vừa thay đổi, hãy thử lại.") from None
+    updates = []  # dựng hết trước, trả kết nối rồi mới phát
+    for owner, other in pairs:
         row = await _get_row(db, owner.id, other.id)
-        if row is None:
-            db.add(Buddy(user_id=owner.id, buddy_id=other.id, state="accepted",
-                         group_name=DEFAULT_GROUP_NAME))
-        else:
-            row.state = "accepted"
-    await db.commit()
-    for owner, other in ((inviter, invitee), (invitee, inviter)):
-        row = await _get_row(db, owner.id, other.id)
-        buddy = _buddy_out(ctx, other, row, owner.id)
-        await emit(ctx, [owner.id], "buddy.update", {"buddy": dump(buddy)})
+        updates.append((owner.id, dump(_buddy_out(ctx, other, row, owner.id))))
+    await release(db)
+    for owner_id, buddy in updates:
+        await emit(ctx, [owner_id], "buddy.update", {"buddy": buddy})
+
+
+async def _add_pending(db: AsyncSession, user_id: int, buddy_id: int) -> None:
+    """Ghi (chưa commit) lời mời ``user_id -> buddy_id``.
+
+    Yêu cầu song song đã ghi cùng lời mời -> ``Conflict``. Sau ``flush`` phiên
+    đã giữ khoá ghi của SQLite cho tới khi commit.
+    """
+    db.add(Buddy(user_id=user_id, buddy_id=buddy_id, state="pending"))
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise Conflict("Bạn đã gửi lời mời cho người này rồi.") from None
+
+
+async def _is_pending(db: AsyncSession, user_id: int, buddy_id: int) -> bool:
+    """Đọc thẳng từ CSDL (không qua identity map) xem lời mời có đang chờ."""
+    stmt = select(Buddy.state).where(
+        Buddy.user_id == user_id, Buddy.buddy_id == buddy_id
+    )
+    return await db.scalar(stmt) == "pending"
 
 
 async def request(
@@ -52,7 +83,7 @@ async def request(
     """Gửi lời mời kết bạn.
 
     - Tự mời mình -> ``BadRequest``; đã là bạn hoặc đã mời rồi -> ``Conflict``.
-    - Nếu người kia đã mời mình trước (mời chéo) -> thành bạn luôn.
+    - Nếu người kia đã mời mình (mời chéo, kể cả cùng lúc) -> thành bạn luôn.
     - Ngược lại người được mời nhận sự kiện ``buddy.request``.
     """
     target = await require_user(db, username)
@@ -68,10 +99,14 @@ async def request(
     if theirs is not None and theirs.state == "pending":
         await _make_friends(ctx, db, inviter=target, invitee=actor)
     else:
-        db.add(Buddy(user_id=actor.id, buddy_id=target.id, state="pending"))
-        await db.commit()
-        data = {"from": dump(user_out(ctx, actor, target.id))}
-        await emit(ctx, [target.id], "buddy.request", data)
+        await _add_pending(db, actor.id, target.id)
+        # Đọc lại sau khi đã giữ khoá ghi: người kia có thể vừa mời mình.
+        if await _is_pending(db, target.id, actor.id):
+            await _make_friends(ctx, db, inviter=target, invitee=actor)
+        else:
+            await db.commit()
+            data = {"from": dump(user_out(ctx, actor, target.id))}
+            await emit(ctx, [target.id], "buddy.request", data)
     return await list_buddies(ctx, db, actor)
 
 

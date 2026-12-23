@@ -13,6 +13,7 @@ from .common import (
     dump,
     emit,
     latest_message_id,
+    release,
     require_member_ids,
     store_message,
     to_message_out,
@@ -126,6 +127,7 @@ async def typing(
 ) -> None:
     """Báo "đang gõ" tới các thành viên khác. Không lưu CSDL."""
     members = await require_member_ids(db, conv_id, actor)
+    await release(db)
     data = {
         "conv_id": conv_id,
         "username": actor.username,

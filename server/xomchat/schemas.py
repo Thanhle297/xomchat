@@ -11,6 +11,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 USERNAME_PATTERN = r"^[a-z0-9_]+$"
+# Số nguyên lớn nhất SQLite lưu được (64 bit có dấu); id vượt quá bị từ chối.
+MAX_ID = 2**63 - 1
 
 # --- Kiểu dùng lại -------------------------------------------------------
 

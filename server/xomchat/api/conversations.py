@@ -4,13 +4,23 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Path, Query, Response
 
 from ..deps import CtxDep, DbDep, UserDep
-from ..schemas import ConversationOut, DmOpenIn, MessageIn, MessageOut, ReadIn
+from ..schemas import (
+    MAX_ID,
+    ConversationOut,
+    DmOpenIn,
+    MessageIn,
+    MessageOut,
+    ReadIn,
+)
 from ..services import conversations, messages
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+# Id hội thoại trên đường dẫn; ngoài khoảng này SQLite không lưu được -> 422.
+ConvId = Annotated[int, Path(ge=1, le=MAX_ID)]
 
 
 @router.get("")
@@ -31,11 +41,11 @@ async def open_dm(
 
 @router.get("/{conv_id}/messages")
 async def history(
-    conv_id: int,
+    conv_id: ConvId,
     user: UserDep,
     ctx: CtxDep,
     db: DbDep,
-    before_id: Annotated[int | None, Query(ge=1)] = None,
+    before_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[MessageOut]:
     """Lịch sử tin theo trang, tăng dần theo id."""
@@ -44,7 +54,7 @@ async def history(
 
 @router.post("/{conv_id}/messages", status_code=201)
 async def send_message(
-    conv_id: int, body: MessageIn, user: UserDep, ctx: CtxDep, db: DbDep
+    conv_id: ConvId, body: MessageIn, user: UserDep, ctx: CtxDep, db: DbDep
 ) -> MessageOut:
     """Gửi tin bằng REST (thay thế WebSocket); vẫn được đẩy qua WS."""
     return await messages.send_message(
@@ -54,7 +64,7 @@ async def send_message(
 
 @router.post("/{conv_id}/read", status_code=204)
 async def mark_read(
-    conv_id: int, body: ReadIn, user: UserDep, ctx: CtxDep, db: DbDep
+    conv_id: ConvId, body: ReadIn, user: UserDep, ctx: CtxDep, db: DbDep
 ) -> Response:
     """Đánh dấu đã đọc tới ``last_id``."""
     await messages.mark_read(ctx, db, user, conv_id, body.last_id)

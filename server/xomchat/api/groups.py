@@ -7,6 +7,7 @@ from fastapi import APIRouter, Response
 from ..deps import CtxDep, DbDep, UserDep
 from ..schemas import ConversationOut, GroupCreateIn, InviteIn
 from ..services import conversations
+from .conversations import ConvId
 
 router = APIRouter(prefix="/groups", tags=["groups"])
 
@@ -21,7 +22,7 @@ async def create_group(
 
 @router.post("/{conv_id}/members", status_code=201)
 async def invite(
-    conv_id: int, body: InviteIn, user: UserDep, ctx: CtxDep, db: DbDep
+    conv_id: ConvId, body: InviteIn, user: UserDep, ctx: CtxDep, db: DbDep
 ) -> ConversationOut:
     """Mời một người bạn vào nhóm (chỉ thành viên mới mời được)."""
     return await conversations.invite(ctx, db, user, conv_id, body.username)
@@ -29,7 +30,7 @@ async def invite(
 
 @router.delete("/{conv_id}/members/me", status_code=204)
 async def leave_group(
-    conv_id: int, user: UserDep, ctx: CtxDep, db: DbDep
+    conv_id: ConvId, user: UserDep, ctx: CtxDep, db: DbDep
 ) -> Response:
     """Rời nhóm."""
     await conversations.leave_group(ctx, db, user, conv_id)

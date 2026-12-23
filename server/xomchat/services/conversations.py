@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections import defaultdict
 
 from sqlalchemy import func, select
@@ -25,6 +26,7 @@ from .common import (
     friend_ids,
     latest_message_id,
     member_ids,
+    release,
     require_user,
     store_message,
     to_message_out,
@@ -156,6 +158,7 @@ async def _notify_update(
     """Đẩy ``conv.update`` (mỗi người một bản, vì ``unread``/tên dm khác nhau)."""
     ids = user_ids if user_ids is not None else await member_ids(db, conv.id)
     outs = await build_outs(db, [conv], ids)
+    await release(db)
     for uid in ids:
         data = {"conversation": dump(outs[(conv.id, uid)])}
         await emit(ctx, [uid], "conv.update", data)
@@ -407,6 +410,23 @@ async def _count_members(
     return dict((await db.execute(stmt.group_by(Member.conv_id))).all())
 
 
+def _room_key(name: str) -> str:
+    """Khoá so trùng tên phòng: chuẩn NFC, không phân biệt hoa thường (Unicode).
+
+    ``lower()`` của SQLite chỉ đổi được chữ ASCII nên phải so trong Python.
+    """
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+async def _room_name_taken(db: AsyncSession, conv: Conversation) -> bool:
+    """Có phòng *khác* ``conv`` trùng tên hay không."""
+    stmt = select(Conversation.name).where(
+        Conversation.kind == "room", Conversation.id != conv.id
+    )
+    key = _room_key(conv.name)
+    return any(_room_key(n) == key for n in (await db.scalars(stmt)).all())
+
+
 async def create_room(
     ctx: ServiceContext, db: AsyncSession, actor: User, data: RoomCreateIn
 ) -> ConversationOut:
@@ -414,18 +434,13 @@ async def create_room(
 
     Tên phòng không được trùng (không phân biệt hoa thường) với phòng khác.
     """
-    exists = await db.scalar(
-        select(Conversation.id).where(
-            Conversation.kind == "room",
-            func.lower(Conversation.name) == data.name.lower(),
-        )
-    )
-    if exists:
-        raise Conflict("Đã có phòng trùng tên này.")
     conv = Conversation(kind="room", name=data.name, topic=data.topic,
                         category=data.category, owner_id=actor.id)
     db.add(conv)
-    await db.flush()
+    await db.flush()  # giữ khoá ghi trước khi so tên, chặn tạo trùng song song
+    if await _room_name_taken(db, conv):
+        await db.rollback()
+        raise Conflict("Đã có phòng trùng tên này.")
     db.add(Member(conv_id=conv.id, user_id=actor.id, role="owner"))
     await db.commit()
     return await to_conversation_out(db, conv, actor)
@@ -475,6 +490,7 @@ async def _announce_room_change(
     """Báo có người vào/rời phòng tới các thành viên *khác*: ``room.presence``
     rồi ``msg.new`` (tin hệ thống). Không gửi ``conv.update``."""
     others = [uid for uid in await member_ids(db, conv.id) if uid != actor.id]
+    await release(db)
     data = {"conv_id": conv.id, "username": actor.username, "joined": joined}
     await emit(ctx, others, "room.presence", data)
     await emit(ctx, others, "msg.new", {"message": dump(msg)})

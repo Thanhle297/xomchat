@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..errors import BadRequest
 from ..models import Conversation, Member, User
 from ..schemas import MeOut, UserStatus
-from .common import emit, friend_ids, me_out
+from .common import emit, friend_ids, me_out, release
 
 if TYPE_CHECKING:
     from .context import ServiceContext
@@ -104,6 +104,7 @@ async def broadcast_presence(
     thì frame mang giá trị mới nhất, không phải giá trị cũ.
     """
     friends = await friend_ids(db, user.id)
+    await release(db)
     data = {
         "username": user.username,
         "status": ctx.presence.effective_status(user.id, None),
@@ -129,6 +130,7 @@ async def _broadcast_room_presence(
     by_room: dict[int, list[int]] = defaultdict(list)
     for conv_id, uid in rows.all():
         by_room[conv_id].append(uid)
+    await release(db)
     for conv_id, uids in by_room.items():
         data = {"conv_id": conv_id, "username": user.username, "joined": joined}
         await emit(ctx, uids, "room.presence", data)

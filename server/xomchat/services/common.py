@@ -44,6 +44,15 @@ async def emit(
         logger.exception("Không đẩy được sự kiện %s", event_type)
 
 
+async def release(db: AsyncSession) -> None:
+    """Kết thúc giao dịch để trả kết nối về pool trước khi ``emit``.
+
+    Gửi qua WebSocket có thể chậm; nếu còn giữ kết nối thì pool sẽ cạn. An toàn
+    khi mới chỉ đọc: ``expire_on_commit=False`` nên đối tượng ORM vẫn đọc được.
+    """
+    await db.commit()
+
+
 def dump(model: BaseModel) -> dict[str, Any]:
     """Chuyển model Pydantic thành dict JSON-serializable (datetime -> ISO-8601)."""
     return model.model_dump(mode="json")

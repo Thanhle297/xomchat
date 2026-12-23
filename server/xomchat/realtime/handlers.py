@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any, TypeVar
+from typing import Annotated, Any, TypeVar
 
-from pydantic import BaseModel, StrictInt, ValidationError
+from pydantic import BaseModel, Field, StrictInt, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..errors import BadRequest
 from ..models import User
+from ..schemas import MAX_ID
 from ..services import ServiceContext, messages, presence
 from ..services.common import dump
 
@@ -22,12 +23,13 @@ Handler = Callable[
     [ServiceContext, AsyncSession, User, dict[str, Any]], Awaitable[dict[str, Any]]
 ]
 M = TypeVar("M", bound=BaseModel)
+ConvId = Annotated[StrictInt, Field(ge=1, le=MAX_ID)]
 
 
 class MsgSendData(BaseModel):
     """``data`` của lệnh ``msg.send``."""
 
-    conv_id: StrictInt
+    conv_id: ConvId
     text: str
     client_msg_id: str | None = None
 
@@ -35,14 +37,14 @@ class MsgSendData(BaseModel):
 class TypingData(BaseModel):
     """``data`` của lệnh ``typing``."""
 
-    conv_id: StrictInt
+    conv_id: ConvId
     is_typing: bool = True
 
 
 class BuzzData(BaseModel):
     """``data`` của lệnh ``buzz``."""
 
-    conv_id: StrictInt
+    conv_id: ConvId
 
 
 class PresenceData(BaseModel):

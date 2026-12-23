@@ -50,6 +50,9 @@ class Settings:
     msg_rate: float = 5.0  # số tin/giây được nạp lại cho mỗi user
     msg_burst: int = 10  # dung lượng xô token (số tin tối đa gửi dồn)
     buzz_cooldown: float = 10.0  # giây giữa hai lần BUZZ của một người
+    login_window: float = 300.0  # cửa sổ (giây) đếm lần đăng nhập sai
+    login_max_per_user: int = 5  # lần sai tối đa cho mỗi cặp (IP, username)
+    login_max_per_ip: int = 30  # lần sai tối đa cho mỗi IP
 
     @classmethod
     def from_env(cls) -> Settings:

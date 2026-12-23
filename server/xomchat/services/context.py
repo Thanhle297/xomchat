@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..config import Settings
-from ..ratelimit import Cooldown, TokenBucket
+from ..ratelimit import Cooldown, LoginGuard, TokenBucket
 from .presence import Notifier, PresenceRegistry
 
 
@@ -26,6 +26,7 @@ class ServiceContext:
     # Xô token chống spam tin nhắn, mỗi user một xô (tạo khi gửi tin đầu tiên).
     msg_buckets: dict[int, TokenBucket]
     buzz_cooldown: Cooldown
+    login_guard: LoginGuard
     # Đồng hồ đơn điệu; test thay bằng đồng hồ giả.
     clock: Callable[[], float] = time.monotonic
 
@@ -42,5 +43,11 @@ def make_context(
         notifier=notifier,
         msg_buckets={},
         buzz_cooldown=Cooldown(settings.buzz_cooldown, clock),
+        login_guard=LoginGuard(
+            settings.login_max_per_user,
+            settings.login_max_per_ip,
+            settings.login_window,
+            clock,
+        ),
         clock=clock,
     )

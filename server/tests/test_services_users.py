@@ -8,7 +8,7 @@ import pytest
 from fakes import Env
 from sqlalchemy import select
 
-from xomchat.errors import BadRequest, Conflict, Unauthorized
+from xomchat.errors import BadRequest, Conflict, RateLimited, Unauthorized
 from xomchat.models import AuthSession, utcnow
 from xomchat.schemas import LoginIn, ProfilePatch, RegisterIn
 from xomchat.security import hash_password, verify_password
@@ -142,3 +142,40 @@ async def test_login_returns_own_chosen_status(env):
         env.ctx, env.db, LoginIn(username="annie", password="secret1")
     )
     assert again.user.status == "busy"
+
+
+async def _fail(env, name, ip="1.1.1.1"):
+    creds = LoginIn(username=name, password="sai-roi")
+    await users.login(env.ctx, env.db, creds, ip)
+
+
+async def test_login_blocks_after_five_failures_until_window_passes(env):
+    await users.register(env.ctx, env.db, reg("annie"))
+    good = LoginIn(username="annie", password="secret1")
+    for name in ("annie", "ANNIE", "Annie", "annie", "annie"):
+        with pytest.raises(Unauthorized):
+            await _fail(env, name)
+    with pytest.raises(RateLimited):
+        await users.login(env.ctx, env.db, good, "1.1.1.1")
+    # IP khác vẫn vào được: kẻ lạ không khoá được tài khoản người khác.
+    assert await users.login(env.ctx, env.db, good, "2.2.2.2")
+    env.clock.advance(301)
+    assert await users.login(env.ctx, env.db, good, "1.1.1.1")
+
+
+async def test_login_success_resets_pair_counter(env):
+    await users.register(env.ctx, env.db, reg("annie"))
+    good = LoginIn(username="annie", password="secret1")
+    for _ in range(3):
+        for _ in range(4):
+            with pytest.raises(Unauthorized):
+                await _fail(env, "annie")
+        assert await users.login(env.ctx, env.db, good, "1.1.1.1")
+
+
+async def test_login_limits_unknown_usernames_per_ip(env):
+    for i in range(30):
+        with pytest.raises(Unauthorized):
+            await _fail(env, f"ghost{i}")
+    with pytest.raises(RateLimited):
+        await _fail(env, "ghost99")

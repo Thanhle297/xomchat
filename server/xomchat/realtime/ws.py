@@ -19,12 +19,10 @@ from ..errors import AppError, BadRequest, Unauthorized
 from ..models import User
 from ..services import ServiceContext, presence, users
 from .handlers import HANDLERS
-from .manager import ConnectionManager
+from .manager import CLOSE_UNAUTHORIZED, ConnectionManager
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-CLOSE_UNAUTHORIZED = 4401  # token sai/hết hạn: client không tự kết nối lại
 
 
 def error_frame(frame_id: Any, code: str, message: str) -> dict[str, Any]:
@@ -132,11 +130,15 @@ async def _receive_loop(
     ctx: ServiceContext,
     user_id: int,
 ) -> None:
-    """Nhận frame cho tới khi client ngắt kết nối; mỗi frame trả một phản hồi."""
+    """Nhận frame cho tới khi client ngắt kết nối hoặc socket bị gỡ khỏi sổ;
+    mỗi frame trả một phản hồi."""
     factory = websocket.app.state.session_factory
     while True:
         message = await websocket.receive()
         if message["type"] == "websocket.disconnect":
+            return
+        if not manager.is_registered(websocket):  # đã đăng xuất / bị gỡ
+            await manager.wait_closed(websocket)
             return
         raw = message.get("text")
         if raw is None:  # frame nhị phân không được hỗ trợ
@@ -181,10 +183,15 @@ async def _serve(websocket: WebSocket) -> None:
         if not ctx.presence.is_connected(user.id):
             hidden = websocket.query_params.get("status") == "invisible"
             ctx.presence.set_status(user.id, "invisible" if hidden else "online")
-        manager.register(user.id, websocket)
+        token = websocket.query_params["token"]
+        manager.register(user.id, websocket, token)
         registered = True
         if ctx.presence.connect(user.id):
             await _notify(ctx, app_state.session_factory, user.id, connected=True)
+        # Đăng xuất có thể xảy ra giữa lúc xác thực và lúc ghi vào sổ: kiểm
+        # tra lại token để không bỏ sót socket này.
+        if await _authenticate(websocket) is None:
+            await manager.close_token(token)
         await _receive_loop(websocket, manager, ctx, user.id)
     finally:
         if registered:

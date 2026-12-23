@@ -30,7 +30,9 @@ Mọi lỗi nghiệp vụ trả mã HTTP kèm body:
 | 404 | `not_found` | Không tìm thấy người dùng/hội thoại/phòng |
 | 409 | `conflict` | Trùng dữ liệu (tên đăng nhập, đã là bạn...) |
 | 422 | `bad_request` | Body/query sai mẫu (độ dài, kiểu dữ liệu). `detail` vẫn theo dạng chuẩn `{code, message}` và có thêm `errors` là danh sách lỗi chi tiết của Pydantic |
-| 429 | `rate_limited` | Thao tác quá nhanh |
+| 429 | `rate_limited` | Thao tác quá nhanh, hoặc đăng nhập sai quá nhiều lần |
+
+ID hội thoại và tin nhắn (`{id}`, `conv_id`, `before_id`) phải nằm trong khoảng 1..2^63-1; ngoài khoảng này trả `422` (REST) hoặc frame `error` `bad_request` (WebSocket).
 
 ## 2. Kiểu dữ liệu
 
@@ -126,7 +128,7 @@ Sáu phòng mặc định khi khởi tạo DB trống: "Quán cà phê Hà Nội
 |---|---|---|
 | `POST /api/auth/register` | `username` (3-20, `^[a-z0-9_]+$`), `password` (>= 6), `display_name` (1-40) | 201 `{token, user: MeOut}` |
 | `POST /api/auth/login` | `username`, `password` | 200 `{token, user: MeOut}` |
-| `POST /api/auth/logout` | - | 204, xoá phiên |
+| `POST /api/auth/logout` | - | 204, xoá phiên và đóng WebSocket mở bằng token đó (mã 4401) |
 | `GET /api/me` | - | `MeOut` |
 | `PATCH /api/me` | `display_name?`, `status_msg?` (<= 100) | `MeOut` |
 | `GET /api/users?q=` | `q` >= 1 ký tự | `[User]` tối đa 20, không gồm chính mình |
@@ -148,6 +150,10 @@ Sáu phòng mặc định khi khởi tạo DB trống: "Quán cà phê Hà Nội
 | `POST /api/rooms/{id}/join` | - | `{conversation, members: [User]}` |
 | `POST /api/rooms/{id}/leave` | - | 204 |
 | `GET /healthz` | - | `{"status": "ok"}` |
+
+**Giới hạn đăng nhập sai:** trong cửa sổ 5 phút, tối đa 5 lần sai cho mỗi cặp (IP, username) và 30 lần sai cho mỗi IP (username không tồn tại cũng tính). Vượt giới hạn thì `POST /api/auth/login` trả `429` `rate_limited`, kể cả khi mật khẩu đúng, cho tới khi các lần sai cũ ra khỏi cửa sổ. Đăng nhập đúng xoá bộ đếm của cặp đó. Bộ đếm nằm trong bộ nhớ, mất khi server khởi động lại.
+
+Tên phòng không được trùng, so sánh không phân biệt hoa thường, kể cả chữ tiếng Việt có dấu (`ĐÀ NẴNG` trùng `đà nẵng`); trùng trả `409`.
 
 `POST /api/conversations/{id}/messages` là cách gửi thay thế WebSocket (dùng cho thực nghiệm so sánh REST với WS); tin gửi theo cách này vẫn được đẩy qua WebSocket tới mọi thành viên.
 
@@ -310,6 +316,7 @@ GET /ws?token=<token>[&status=invisible]
 - **Kết nối đầu tiên** của một người dùng (chưa có kết nối nào khác) luôn đặt lại trạng thái: `invisible` nếu có `?status=invisible`, ngược lại `online` (xoá `away`/`busy`/`invisible` của phiên trước). Kết nối thêm (tab khác) giữ nguyên trạng thái hiện có, kể cả khi truyền `?status=invisible`.
 - **Token trong URL và log:** vì trình duyệt không gắn được header `Authorization` cho WebSocket nên token đi trong query. Server cài bộ lọc log cho `uvicorn.error` và `uvicorn.access` để thay `token=<giá trị>` bằng `token=***` (có hiệu lực cả khi chạy `python -m xomchat` lẫn `uvicorn xomchat.main:app`). Khi đặt sau reverse proxy, cần che query string tương tự ở log của proxy.
 - Token sai hoặc hết hạn: server đóng kết nối với mã **4401**; client **không** tự kết nối lại (phát sự kiện `auth.expired` và yêu cầu đăng nhập lại).
+- **Đăng xuất:** `POST /api/auth/logout` đóng mọi kết nối mở bằng đúng token đó với mã **4401**, server không xử lý thêm lệnh trên các kết nối ấy. Kết nối mở bằng token khác của cùng người dùng được giữ nguyên.
 - Mỗi frame là một đối tượng JSON, **tối đa 64 KiB** (65536 byte). Frame quá lớn hoặc không phải JSON hợp lệ bị trả `error` (`bad_request`) nhưng **kết nối vẫn giữ**.
 - Chặn kích thước hai tầng: ứng dụng kiểm tra giới hạn 65536 byte (trả `error`); tầng truyền (uvicorn `ws_max_size` = 65536 + 1024 byte, đặt bởi `python -m xomchat`) đóng hẳn kết nối với mã **1009** (message too big) khi frame vượt hơn nữa. Client nên coi 1009 như lỗi không thể phục hồi cho frame đó.
 - Một người dùng có thể mở nhiều kết nối (nhiều tab). Người dùng là `online` khi còn ít nhất một kết nối (trừ khi tự đặt `away`/`busy`/`invisible`).
@@ -433,9 +440,9 @@ Ví dụ:
 ## 5. Bảo mật
 
 - Mật khẩu băm bằng `hashlib.scrypt` (n=2^14, r=8, p=1, dklen=64), salt ngẫu nhiên 16 byte, so sánh bằng `hmac.compare_digest`. Không lưu mật khẩu gốc.
-- Token phiên: `secrets.token_urlsafe(32)`, lưu bảng `sessions`, hạn 7 ngày; đăng xuất xoá phiên.
+- Token phiên: `secrets.token_urlsafe(32)`, lưu bảng `sessions`, hạn 7 ngày; đăng xuất xoá phiên và đóng WebSocket của phiên đó.
 - CORS mặc định chỉ cho `http://localhost:5173` (đổi bằng biến môi trường `XOMCHAT_CORS`).
-- Giới hạn: kích thước frame WebSocket 64 KiB; tin nhắn tối đa 2000 ký tự; gửi tin 5 tin/giây (burst 10); BUZZ 1 lần / 10 giây.
+- Giới hạn: kích thước frame WebSocket 64 KiB; tin nhắn tối đa 2000 ký tự; gửi tin 5 tin/giây (burst 10); BUZZ 1 lần / 10 giây; đăng nhập sai 5 lần / 5 phút mỗi cặp (IP, username), 30 lần / 5 phút mỗi IP.
 - Nội dung tin nhắn là văn bản thuần; frontend hiển thị bằng React (không dùng `dangerouslySetInnerHTML`) để tránh XSS.
 
 ## 6. Lược đồ CSDL (tóm tắt)

@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..errors import BadRequest, Conflict, Unauthorized
+from ..errors import BadRequest, Conflict, RateLimited, Unauthorized
 from ..models import AuthSession, User, utcnow
 from ..schemas import LoginIn, MeOut, ProfilePatch, RegisterIn, TokenOut, UserOut
 from ..security import avatar_color, hash_password, new_token, verify_password
@@ -19,6 +19,7 @@ from .presence import broadcast_presence
 
 SEARCH_LIMIT = 20
 _LOGIN_FAILED = "Tên đăng nhập hoặc mật khẩu không đúng."
+_LOGIN_BLOCKED = "Bạn đăng nhập sai quá nhiều lần, hãy thử lại sau ít phút."
 
 
 async def _open_session(ctx: ServiceContext, db: AsyncSession, user: User) -> str:
@@ -59,9 +60,23 @@ async def register(ctx: ServiceContext, db: AsyncSession, data: RegisterIn) -> T
     return TokenOut(token=token, user=me_out(ctx, user))
 
 
-async def login(ctx: ServiceContext, db: AsyncSession, data: LoginIn) -> TokenOut:
-    """Đăng nhập; sai tên hay sai mật khẩu đều trả cùng một thông điệp."""
-    user = await db.scalar(select(User).where(User.username == data.username.lower()))
+async def login(
+    ctx: ServiceContext,
+    db: AsyncSession,
+    data: LoginIn,
+    client_ip: str | None = None,
+) -> TokenOut:
+    """Đăng nhập; sai tên hay sai mật khẩu đều trả cùng một thông điệp.
+
+    Sai quá nhiều lần (theo ``client_ip``) -> ``RateLimited``.
+    """
+    username = data.username.lower()
+    ip = client_ip or ""
+    # Không có await giữa kiểm tra và ghi nhận: yêu cầu song song không lách được.
+    attempt = ctx.login_guard.try_acquire(ip, username)
+    if attempt is None:
+        raise RateLimited(_LOGIN_BLOCKED)
+    user = await db.scalar(select(User).where(User.username == username))
     if user is None:
         raise Unauthorized(_LOGIN_FAILED)
     ok = await asyncio.to_thread(
@@ -69,6 +84,7 @@ async def login(ctx: ServiceContext, db: AsyncSession, data: LoginIn) -> TokenOu
     )
     if not ok:
         raise Unauthorized(_LOGIN_FAILED)
+    ctx.login_guard.succeed(ip, username, attempt)
     token = await _open_session(ctx, db, user)
     return TokenOut(token=token, user=me_out(ctx, user))
 

@@ -31,11 +31,20 @@ logger = logging.getLogger(__name__)
 
 SEND_TIMEOUT = 5.0  # giây tối đa cho một lần gửi tới một socket
 CLOSE_INTERNAL = 1011  # mã đóng "lỗi máy chủ" khi gỡ socket chết
+CLOSE_UNAUTHORIZED = 4401  # token sai/hết hạn/đã đăng xuất: client không nối lại
 
 
 def encode(frame: dict[str, Any]) -> str:
-    """Tuần tự hoá frame thành JSON giữ nguyên tiếng Việt (không escape)."""
-    return json.dumps(frame, ensure_ascii=False, separators=(",", ":"))
+    """Tuần tự hoá frame thành JSON giữ nguyên tiếng Việt (không escape).
+
+    Chuỗi có surrogate lẻ không mã hoá UTF-8 được: khi đó escape toàn bộ.
+    """
+    text = json.dumps(frame, ensure_ascii=False, separators=(",", ":"))
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(frame, ensure_ascii=True, separators=(",", ":"))
+    return text
 
 
 class ConnectionManager:
@@ -44,13 +53,19 @@ class ConnectionManager:
     def __init__(self) -> None:
         self._sockets: dict[int, set[WebSocket]] = defaultdict(set)
         self._locks: dict[WebSocket, asyncio.Lock] = {}
+        self._tokens: dict[WebSocket, tuple[int, str]] = {}  # ws -> (user, token)
+        self._closing: dict[WebSocket, asyncio.Task] = {}  # đang đóng
 
     # --- sổ kết nối ---------------------------------------------------------
 
-    def register(self, user_id: int, ws: WebSocket) -> None:
-        """Ghi nhận một kết nối của ``user_id``."""
+    def register(
+        self, user_id: int, ws: WebSocket, token: str | None = None
+    ) -> None:
+        """Ghi nhận một kết nối của ``user_id``, mở bằng ``token``."""
         self._sockets[user_id].add(ws)
         self._locks[ws] = asyncio.Lock()
+        if token is not None:
+            self._tokens[ws] = (user_id, token)
 
     def unregister(self, user_id: int, ws: WebSocket) -> None:
         """Gỡ một kết nối; gỡ lần nữa (hoặc socket chưa đăng ký) là vô hại."""
@@ -60,6 +75,11 @@ class ConnectionManager:
             if not sockets:
                 del self._sockets[user_id]
         self._locks.pop(ws, None)
+        self._tokens.pop(ws, None)
+
+    def is_registered(self, ws: WebSocket) -> bool:
+        """Socket còn trong sổ (chưa bị gỡ)."""
+        return ws in self._locks
 
     def count(self, user_id: int) -> int:
         """Số kết nối đang mở của một user."""
@@ -81,6 +101,8 @@ class ConnectionManager:
             return False
         try:
             async with lock:
+                if ws not in self._locks:  # bị gỡ trong lúc chờ khoá
+                    return False
                 await asyncio.wait_for(ws.send_text(text), SEND_TIMEOUT)
         except Exception as exc:  # noqa: BLE001 - mọi lỗi gửi đều nghĩa là socket chết
             logger.info("Gỡ kết nối lỗi của user %s: %r", user_id, exc)
@@ -113,6 +135,38 @@ class ConnectionManager:
                 return_exceptions=True,
             )
 
+    async def close_token(self, token: str, code: int = CLOSE_UNAUTHORIZED) -> None:
+        """Gỡ rồi đóng mọi socket mở bằng ``token``; lỗi từng socket bị bỏ qua.
+
+        Gỡ hết khỏi sổ *trước* mọi ``await`` để chúng không nhận thêm sự kiện.
+        """
+        owned = [(uid, ws) for ws, (uid, t) in self._tokens.items() if t == token]
+        for uid, ws in owned:
+            self.unregister(uid, ws)
+        tasks = [self._start_close(ws, code) for _, ws in owned]
+        if tasks:
+            await asyncio.wait(tasks)
+
+    async def wait_closed(self, ws: WebSocket) -> None:
+        """Chờ frame đóng của ``ws`` gửi xong (nếu đang đóng)."""
+        task = self._closing.get(ws)
+        if task is not None:
+            await asyncio.wait([task])
+
+    def _start_close(self, ws: WebSocket, code: int) -> asyncio.Task:
+        """Tạo task đóng ``ws`` và ghi lại để :meth:`wait_closed` chờ được."""
+        task = asyncio.create_task(self._close(ws, code))
+        self._closing[ws] = task
+        task.add_done_callback(lambda _: self._closing.pop(ws, None))
+        return task
+
+    async def _close(self, ws: WebSocket, code: int) -> None:
+        """Đóng một socket có hạn chót."""
+        try:
+            await asyncio.wait_for(ws.close(code=code), SEND_TIMEOUT)
+        except Exception:  # noqa: BLE001 - đã chết thì thôi
+            pass
+
     async def close_all(self, code: int = 1001) -> None:
         """Đóng mọi kết nối (dùng khi tắt server); lỗi từng socket bị bỏ qua."""
         sockets = [ws for group in self._sockets.values() for ws in group]
@@ -124,7 +178,4 @@ class ConnectionManager:
     async def _drop(self, user_id: int, ws: WebSocket) -> None:
         """Gỡ socket chết khỏi sổ và cố đóng nó để vòng nhận kết thúc."""
         self.unregister(user_id, ws)
-        try:
-            await asyncio.wait_for(ws.close(code=CLOSE_INTERNAL), SEND_TIMEOUT)
-        except Exception:  # noqa: BLE001 - đã chết thì thôi
-            pass
+        await asyncio.wait([self._start_close(ws, CLOSE_INTERNAL)])

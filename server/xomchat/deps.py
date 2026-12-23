@@ -16,6 +16,7 @@ from starlette.requests import HTTPConnection
 
 from .errors import Unauthorized
 from .models import User
+from .realtime.manager import ConnectionManager
 from .services import ServiceContext, users
 
 
@@ -27,6 +28,11 @@ def get_session_factory(conn: HTTPConnection) -> async_sessionmaker[AsyncSession
 def get_ctx(conn: HTTPConnection) -> ServiceContext:
     """``ServiceContext`` dùng chung (presence, rate limit, notifier)."""
     return conn.app.state.ctx
+
+
+def get_manager(conn: HTTPConnection) -> ConnectionManager:
+    """Sổ kết nối WebSocket của ứng dụng."""
+    return conn.app.state.manager
 
 
 async def get_db(conn: HTTPConnection) -> AsyncIterator[AsyncSession]:
@@ -69,3 +75,4 @@ DbDep = Annotated[AsyncSession, Depends(get_db)]
 CtxDep = Annotated[ServiceContext, Depends(get_ctx)]
 UserDep = Annotated[User, Depends(get_current_user)]
 AuthDep = Annotated[Auth, Depends(get_auth)]
+ManagerDep = Annotated[ConnectionManager, Depends(get_manager)]

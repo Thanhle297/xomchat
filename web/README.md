@@ -1,0 +1,40 @@
+# Giao diện web XómChat
+
+React 19 + Vite, viết bằng JavaScript, không dùng thêm thư viện nào khi chạy. Giao diện nói chuyện với máy chủ đúng theo [`docs/PROTOCOL.md`](../docs/PROTOCOL.md): REST cho thao tác một lần, WebSocket cho phần thời gian thực.
+
+## Chạy
+
+Cần Python từ 3.10 và Node.js từ 22.12. Các lệnh dưới đây viết cho PowerShell, chạy từ thư mục gốc của repo.
+
+```powershell
+# 1. Cài đặt (một lần)
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+npm --prefix web install
+
+# 2. Build giao diện rồi để máy chủ phục vụ luôn
+npm --prefix web run build
+cd server
+..\.venv\Scripts\python -m xomchat --static ..\web\dist
+```
+
+Mở <http://127.0.0.1:8765>. Phiên đăng nhập tách riêng theo tab, nên mở hai tab là chat thử được bằng hai tài khoản.
+
+Khi sửa giao diện, cứ để máy chủ chạy như trên, mở thêm một cửa sổ lệnh ở thư mục gốc và chạy `npm --prefix web run dev`. Sau đó vào <http://localhost:5173>; sửa mã là trang tự cập nhật.
+
+Kiểm thử: `npm --prefix web test`.
+
+## Cấu trúc
+
+| Tệp | Vai trò |
+|---|---|
+| `src/api.js` | Gọi REST, đổi lỗi của máy chủ thành `ApiError` |
+| `src/socket.js` | WebSocket: ghép `ack` với lệnh theo `id`, ping, tự nối lại |
+| `src/store.js` | Trạng thái và reducer thuần: gộp tin, chống trùng, đếm chưa đọc |
+| `src/useChat.js` | Nối REST và WebSocket vào reducer, cung cấp thao tác cho giao diện |
+| `src/components/` | Đăng nhập, cột trái, cửa sổ chat, ô soạn tin |
+
+## Giới hạn hiện tại
+
+- Hội thoại chỉ trả về `username`. Tên của người trong nhóm mà mình chưa kết bạn được tra qua `GET /api/users?q=`; không thấy thì hiện `username`.
+- Máy chủ không chống trùng theo `client_msg_id`. Nếu mất mạng đúng lúc gửi rồi bấm "Gửi lại" trước khi lịch sử tải xong, tin có thể bị gửi hai lần.

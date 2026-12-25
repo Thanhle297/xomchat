@@ -4,16 +4,30 @@ import { createApi } from "./api.js";
 import { ChatSocket } from "./socket.js";
 import { play } from "./sound.js";
 import { initialState, PAGE_SIZE, reducer } from "./store.js";
+import { createSignalGate } from "./street.js";
+import { switchScene } from "./transition.js";
 
 const STATUS_KEY = "xomchat.status";
 const TYPING_TTL = 5000; // ẩn "đang gõ" nếu người kia im lặng quá lâu
 const TOAST_TTL = 6000;
+const SIGNAL_LIMIT = 10;
+
+/** Thêm tín hiệu vào hàng đợi, chỉ giữ `limit` cái gần nhất. */
+export function queueSignal(list, signal, limit = SIGNAL_LIMIT) {
+  return [...list, signal].slice(-limit);
+}
+
+/** Các tín hiệu mới hơn số thứ tự đã xử lý. */
+export function signalsAfter(list, seq) {
+  return list.filter((signal) => signal.seq > seq);
+}
 
 export function useChat(token, onSignedOut) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [toasts, setToasts] = useState([]);
   const [shake, setShake] = useState({ convId: null, count: 0 });
   const [visible, setVisible] = useState(!document.hidden);
+  const [signals, setSignals] = useState([]); // các tin vừa đi qua dây, cho dãy phố
 
   const live = useRef(state); // trạng thái mới nhất cho các hàm gọi trễ
   live.current = state;
@@ -29,6 +43,13 @@ export function useChat(token, onSignedOut) {
     const id = crypto.randomUUID?.() ?? String(Math.random());
     setToasts((list) => [...list.slice(-3), { id, text, convId }]);
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), TOAST_TTL);
+  }, []);
+
+  const gateRef = useRef(null);
+  gateRef.current ??= createSignalGate();
+  const emitSignal = useCallback((message) => {
+    const next = gateRef.current(message);
+    if (next) setSignals((list) => queueSignal(list, next));
   }, []);
 
   /** Hội thoại người dùng thực sự đang nhìn thấy. */
@@ -88,6 +109,9 @@ export function useChat(token, onSignedOut) {
 
       if (type === "msg.new") {
         const { message } = data;
+        // BUZZ cũng phát từ đây (cả người gửi lẫn người nhận đều có msg.new),
+        // nên không phát ở sự kiện `buzz` để khỏi trùng.
+        emitSignal(message);
         const conv = now.convs[message.conv_id];
         if (!conv || message.kind === "system") refreshSoon();
         const fromOther = message.sender && message.sender !== now.me?.username;
@@ -139,7 +163,7 @@ export function useChat(token, onSignedOut) {
       Object.values(refs.typing).forEach(clearTimeout);
       socket.stop();
     };
-  }, [api, token, loadConvs, loadHistory, onSignedOut, toast]);
+  }, [api, token, loadConvs, loadHistory, onSignedOut, toast, emitSignal]);
 
   useEffect(() => {
     const update = () => setVisible(!document.hidden);
@@ -193,7 +217,10 @@ export function useChat(token, onSignedOut) {
     async function openConv(id) {
       const known = live.current.threads[id]?.loaded;
       const isRoom = live.current.convs[id]?.kind === "room";
-      dispatch({ type: "open", id });
+      const open = () => dispatch({ type: "open", id });
+      // Chỉ chuyển cảnh giữa đầu xóm và đang chat; đổi cuộc chat thì đổi ngay.
+      if ((live.current.activeId === null) !== (id === null)) await switchScene(open);
+      else open();
       if (id === null) return;
       try {
         if (isRoom) {
@@ -222,6 +249,7 @@ export function useChat(token, onSignedOut) {
           conv_id: convId, text, client_msg_id,
         });
         dispatch({ type: "msg.new", data, reading: readingId() });
+        emitSignal(data.message);
       } catch (error) {
         dispatch({
           type: "failed", convId, clientMsgId: client_msg_id, error: error.message,
@@ -287,7 +315,7 @@ export function useChat(token, onSignedOut) {
         onSignedOut("");
       },
     };
-  }, [api, loadHistory, onSignedOut, toast]);
+  }, [api, loadHistory, onSignedOut, toast, emitSignal]);
 
-  return { state, actions, toasts, shake };
+  return { state, actions, toasts, shake, signals };
 }

@@ -1,116 +1,90 @@
-import { useCallback, useEffect, useState } from "react";
-import { formatWhen, preview, STATUS_LABEL } from "../format.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { formatWhen, preview } from "../format.js";
 import { dmPeer, sortedConvs } from "../store.js";
-import { ActionButton, Avatar, FormDialog, Icon, StatusDot } from "./ui.jsx";
+import { placeKind, streetItems } from "../street.js";
+import { ConvAvatar, MiniPlace } from "./House.jsx";
+import { ActionButton, Avatar, FormDialog, Icon } from "./ui.jsx";
 
-export default function Sidebar({ state, actions }) {
-  const [tab, setTab] = useState("chats");
+/** `wide`: ba cột cạnh nhau; không thì ba tab, `tab` do App giữ. */
+export default function Sidebar({
+  state, actions, rooms, reloadRooms, wide, tab, onTab, searchFocus,
+}) {
   const unread = Object.values(state.convs).reduce((sum, c) => sum + c.unread, 0);
-  const tabs = [
-    ["chats", "Trò chuyện", "chat", unread],
-    ["buddies", "Bạn bè", "people", state.incoming.length],
-    ["rooms", "Phòng", "room", 0],
+  const sections = [
+    {
+      id: "chats", label: "Tin nhắn", heading: "Tin nhắn", count: unread,
+      body: <ChatList state={state} actions={actions} rooms={rooms} />,
+    },
+    {
+      id: "buddies", label: "Bạn bè", heading: "Bạn bè", count: state.incoming.length,
+      body: <BuddyList state={state} actions={actions} searchFocus={searchFocus} />,
+    },
+    {
+      id: "rooms", label: "Phòng", heading: "Phòng trong xóm", count: 0,
+      body: (
+        <RoomList state={state} actions={actions} rooms={rooms} reloadRooms={reloadRooms} />
+      ),
+    },
   ];
-  const Panel = { chats: ChatList, buddies: BuddyList, rooms: RoomList }[tab];
 
+  // Hai bố cục dùng chung một cây để chữ đang gõ, kết quả tìm, hộp thoại đang mở
+  // và chỗ cuộn không mất. Ở bố cục tab, khung không chọn chỉ bị ẩn (CSS).
+  const current = sections.find((s) => s.id === tab) ?? sections[0];
   return (
-    <aside className="sidebar">
-      <MyCard me={state.me} actions={actions} />
-      <nav className="tabs" aria-label="Khu vực">
-        {tabs.map(([id, label, icon, count]) => (
-          <button
-            key={id} type="button" aria-current={tab === id ? "page" : undefined}
-            onClick={() => setTab(id)}
+    <aside className={wide ? "sidebar wide" : "sidebar"}>
+      {!wide && (
+        <nav className="tabs" aria-label="Khu vực">
+          {sections.map(({ id, label, count }) => (
+            <button
+              key={id} type="button" aria-current={current.id === id ? "page" : undefined}
+              onClick={() => onTab(id)}
+            >
+              {label}
+              <Count value={count} />
+            </button>
+          ))}
+        </nav>
+      )}
+      <div className={wide ? "columns" : "panes"}>
+        {sections.map(({ id, heading, count, body }) => (
+          <section
+            key={id} aria-labelledby={wide ? `column-${id}` : undefined}
+            className={wide ? "column" : `pane ${current.id === id ? "" : "off"}`}
           >
-            <Icon name={icon} />
-            {label}
-            {count > 0 && <span className="badge">{count > 99 ? "99+" : count}</span>}
-          </button>
+            {wide && (
+              <h2 id={`column-${id}`}>
+                {heading} <Count value={count} />
+              </h2>
+            )}
+            <div className="panel" tabIndex={-1}>{body}</div>
+          </section>
         ))}
-      </nav>
-      <div className="panel">
-        <Panel state={state} actions={actions} />
       </div>
     </aside>
   );
 }
 
-// --- Thẻ của mình -----------------------------------------------------------
-
-function MyCard({ me, actions }) {
-  const [editing, setEditing] = useState(false);
-  const [muted, setMuted] = useState(() => localStorage.getItem("xomchat.muted") === "1");
-  const toggleSound = () => {
-    localStorage.setItem("xomchat.muted", muted ? "0" : "1");
-    setMuted(!muted);
-  };
-
-  return (
-    <header className="my-card">
-      <Avatar user={me} />
-      <div className="my-info">
-        <strong>{me.display_name}</strong>
-        <button type="button" className="status-msg" onClick={() => setEditing(true)}>
-          {me.status_msg || "Bạn đang nghĩ gì?"}
-        </button>
-      </div>
-      <button
-        type="button" className="icon-button" onClick={toggleSound}
-        aria-label={muted ? "Bật âm báo" : "Tắt âm báo"} title={muted ? "Bật âm báo" : "Tắt âm báo"}
-      >
-        <Icon name={muted ? "muted" : "sound"} />
-      </button>
-      <ActionButton
-        className="icon-button" action={actions.logout} onError={actions.toast}
-        aria-label="Đăng xuất" title="Đăng xuất"
-      >
-        <Icon name="exit" />
-      </ActionButton>
-      <label className="status-select">
-        <StatusDot status={me.status} />
-        <span className="sr-only">Trạng thái</span>
-        <select
-          value={me.status}
-          onChange={(event) =>
-            actions.setStatus(event.target.value).catch((e) => actions.toast(e.message))
-          }
-        >
-          {["online", "away", "busy", "invisible"].map((s) => (
-            <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-          ))}
-          {me.status === "offline" && <option value="offline">Ngoại tuyến</option>}
-        </select>
-      </label>
-      {editing && (
-        <FormDialog
-          title="Sửa hồ sơ" submitLabel="Lưu" onClose={() => setEditing(false)}
-          onSubmit={(form) =>
-            actions.updateMe({
-              display_name: form.get("display_name"),
-              status_msg: form.get("status_msg"),
-            })
-          }
-        >
-          <label>
-            Tên hiển thị
-            <input name="display_name" required maxLength={40} defaultValue={me.display_name} />
-          </label>
-          <label>
-            Câu trạng thái
-            <input name="status_msg" maxLength={100} defaultValue={me.status_msg} />
-          </label>
-        </FormDialog>
-      )}
-    </header>
-  );
+function Count({ value }) {
+  if (!value) return null;
+  return <span className="badge">{value > 99 ? "99+" : value}</span>;
 }
 
-// --- Trò chuyện -------------------------------------------------------------
+// --- Tin nhắn ---------------------------------------------------------------
 
-function ChatList({ state, actions }) {
+function ChatList({ state, actions, rooms }) {
   const [creating, setCreating] = useState(false);
   const convs = sortedConvs(state);
   const nameOf = (name) => state.people[name]?.display_name ?? name;
+  // Ô cửa của khu tập thể: lấy đúng như trên dãy phố.
+  const windows = useMemo(
+    () =>
+      new Map(
+        streetItems(state, rooms)
+          .filter((item) => item.kind === "group")
+          .map((item) => [item.convId, item.windows]),
+      ),
+    [state, rooms],
+  );
 
   return (
     <>
@@ -118,36 +92,36 @@ function ChatList({ state, actions }) {
         <Icon name="plus" size={18} /> Tạo nhóm
       </button>
       {convs.length === 0 && (
-        <p className="hint">Chưa có cuộc trò chuyện nào. Kết bạn hoặc vào một phòng để bắt đầu.</p>
+        <p className="hint">Chưa có tin nhắn nào. Hãy kết bạn hoặc vào một phòng để bắt đầu.</p>
       )}
       <ul className="list">
         {convs.map((conv) => {
           const peerName = conv.kind === "dm" ? dmPeer(conv, state.me) : null;
+          const peer = state.people[peerName];
           const isBuddy = state.buddies.some((b) => b.username === peerName);
           return (
             <li key={conv.id}>
               <button
-                type="button" className="row"
+                type="button"
+                className={`row ${isBuddy && peer?.status === "offline" ? "is-offline" : ""}`}
                 aria-current={conv.id === state.activeId ? "true" : undefined}
                 onClick={() => actions.openConv(conv.id)}
               >
-                <ConvAvatar conv={conv} peer={state.people[peerName]} showStatus={isBuddy} />
-                <span className="row-text">
-                  <span className="row-title">
-                    <strong>{conv.name}</strong>
-                    {conv.last_message && <time>{formatWhen(conv.last_message.created_at)}</time>}
-                  </span>
-                  <span className="row-sub">
-                    <span className="ellipsis">
-                      {preview(conv.last_message, state.me, nameOf, conv.kind)}
-                    </span>
-                    {conv.unread > 0 && (
-                      <span className="badge" aria-label={`${conv.unread} tin chưa đọc`}>
-                        {conv.unread > 99 ? "99+" : conv.unread}
-                      </span>
-                    )}
-                  </span>
+                <ConvAvatar
+                  conv={conv} peer={peer} showStatus={isBuddy} windows={windows.get(conv.id)}
+                />
+                <strong className="row-name ellipsis">{conv.name}</strong>
+                {conv.last_message && (
+                  <time className="row-meta">{formatWhen(conv.last_message.created_at)}</time>
+                )}
+                <span className="row-sub ellipsis">
+                  {preview(conv.last_message, state.me, nameOf, conv.kind)}
                 </span>
+                {conv.unread > 0 && (
+                  <span className="badge row-count" aria-label={`${conv.unread} tin chưa đọc`}>
+                    {conv.unread > 99 ? "99+" : conv.unread}
+                  </span>
+                )}
               </button>
             </li>
           );
@@ -178,20 +152,14 @@ function ChatList({ state, actions }) {
   );
 }
 
-export function ConvAvatar({ conv, peer, showStatus }) {
-  if (conv.kind === "dm") {
-    return <Avatar user={peer} name={conv.name} status={showStatus ? peer?.status : undefined} />;
-  }
-  return (
-    <span className="avatar place">
-      <Icon name={conv.kind === "room" ? "room" : "people"} />
-    </span>
-  );
-}
-
 // --- Bạn bè -----------------------------------------------------------------
 
-function BuddyList({ state, actions }) {
+function BuddyList({ state, actions, searchFocus }) {
+  const input = useRef(null);
+  // searchFocus tăng mỗi lần bấm "Mời bạn"; lúc này khung đã được hiện.
+  useEffect(() => {
+    if (searchFocus) input.current.focus();
+  }, [searchFocus]);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null);
   const { people } = state;
@@ -216,7 +184,7 @@ function BuddyList({ state, actions }) {
     <>
       <form className="search" onSubmit={search} role="search">
         <input
-          type="search" value={query} maxLength={40} aria-label="Tìm người để kết bạn"
+          ref={input} type="search" value={query} maxLength={40} aria-label="Tìm người để kết bạn"
           placeholder="Tìm theo tên để kết bạn"
           onChange={(event) => {
             setQuery(event.target.value);
@@ -324,10 +292,8 @@ function PersonText({ user, status }) {
   return (
     <>
       <Avatar user={user} status={status ? user.status : undefined} />
-      <span className="row-text">
-        <strong className="ellipsis">{user.display_name}</strong>
-        <span className="row-sub ellipsis">{user.status_msg || `@${user.username}`}</span>
-      </span>
+      <strong className="row-name ellipsis">{user.display_name}</strong>
+      <span className="row-sub ellipsis">{user.status_msg || `@${user.username}`}</span>
     </>
   );
 }
@@ -343,25 +309,14 @@ function PersonRow({ user, children }) {
 
 // --- Phòng --------------------------------------------------------------------
 
-function RoomList({ state, actions }) {
-  const [rooms, setRooms] = useState(null);
-  const [creating, setCreating] = useState(false);
-  const { api, toast } = actions;
+function presence({ online_count: online, member_count: members }) {
+  if (online > 0) return `${online} người có mặt, ${members} thành viên`;
+  return members > 0 ? `Không ai có mặt, ${members} thành viên` : "Chưa có ai";
+}
 
-  const load = useCallback(
-    () => api.rooms().then(setRooms, (error) => toast(error.message)),
-    [api, toast],
-  );
-  // Có người vào hoặc rời một phòng mình tham gia thì đếm lại ngay.
-  const joined = Object.values(state.convs)
-    .filter((c) => c.kind === "room")
-    .map((c) => `${c.id}:${c.members.length}`)
-    .join();
-  useEffect(() => {
-    load();
-    const timer = setInterval(load, 15_000); // số người trực tuyến không có sự kiện đẩy
-    return () => clearInterval(timer);
-  }, [load, joined]);
+function RoomList({ state, actions, rooms, reloadRooms }) {
+  const [creating, setCreating] = useState(false);
+  const { toast } = actions;
 
   const groups = Object.groupBy(rooms ?? [], (r) => r.category);
   const categories = Object.keys(groups);
@@ -372,6 +327,7 @@ function RoomList({ state, actions }) {
         <Icon name="plus" size={18} /> Tạo phòng
       </button>
       {!rooms && <p className="hint">Đang tải danh sách phòng…</p>}
+      {rooms?.length === 0 && <p className="hint">Chưa có phòng nào. Hãy tạo phòng đầu tiên.</p>}
       {categories.map((category) => (
         <Section key={category} title={category}>
           {groups[category].map((room) => (
@@ -383,15 +339,15 @@ function RoomList({ state, actions }) {
                   state.convs[room.id] ? actions.openConv(room.id) : actions.joinRoom(room.id)
                 }
               >
-                <span className="avatar place"><Icon name="room" /></span>
-                <span className="row-text">
-                  <span className="row-title">
-                    <strong>{room.name}</strong>
-                    {state.convs[room.id] && <span className="muted">Đã vào</span>}
-                  </span>
-                  <span className="row-sub ellipsis">
-                    {room.online_count} trực tuyến / {room.member_count} thành viên
-                  </span>
+                <span className="avatar">
+                  <MiniPlace
+                    kind={placeKind(room.category)} light={room.online_count > 0 ? "on" : "off"}
+                  />
+                </span>
+                <strong className="row-name ellipsis">{room.name}</strong>
+                {state.convs[room.id] && <span className="row-meta">Đã vào</span>}
+                <span className="row-sub row-span ellipsis">
+                  {presence(room)}
                 </span>
               </ActionButton>
             </li>
@@ -401,13 +357,14 @@ function RoomList({ state, actions }) {
       {creating && (
         <FormDialog
           title="Tạo phòng" submitLabel="Tạo phòng" onClose={() => setCreating(false)}
-          onSubmit={(form) =>
-            actions.createRoom({
+          onSubmit={async (form) => {
+            await actions.createRoom({
               name: form.get("name"),
               topic: form.get("topic"),
               category: form.get("category").trim() || "Chung",
-            })
-          }
+            });
+            reloadRooms();
+          }}
         >
           <p className="hint">Phòng là công khai: ai trong xóm cũng thấy và vào được.</p>
           <label>

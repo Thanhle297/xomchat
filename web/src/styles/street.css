@@ -1,0 +1,195 @@
+/* Dãy phố (Street.jsx): trời chạng vạng, nhà, dây điện, bảng tên, lời thoại. */
+.street {
+  position: relative; grid-column: 1 / -1; min-width: 0; overflow: hidden; user-select: none;
+  background: linear-gradient(var(--sky-1), var(--sky-2) 48%, var(--sky-3) 78%, var(--sky-4) 96%);
+}
+.street-view { position: relative; min-width: 0; height: 100%; }
+.street-scroll { height: 100%; overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.street-scroll::-webkit-scrollbar { display: none; }
+.street-row { position: relative; overflow: hidden; isolation: isolate; }
+
+/* --- Các lớp từ sau ra trước --- */
+.street-layer { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+.street-back { z-index: 0; }
+.street-far { fill: #0c1a38; opacity: 0.32; }
+.street-far-lamp { fill: #f4e2bd; opacity: 0.28; transition: opacity 0.4s; }
+.blackout .street-far-lamp { opacity: 0; }
+.street-pole { fill: #56657a; }
+.street-kerb {
+  position: absolute; z-index: 0; left: 0; right: 0; bottom: 0;
+  background: var(--kerb); border-top: 3px solid #dfe6e8;
+}
+.is-strip .street-kerb { border-top-width: 2px; }
+.street-house { position: absolute; z-index: 1; bottom: 0; }
+.scene .street-house { display: grid; justify-items: center; }
+.street-wires { z-index: 2; overflow: visible; }
+.street-wire { fill: none; stroke: #0b1733; stroke-width: 1.5; }
+.is-strip .street-wire { stroke-width: 1.2; }
+.street-drop { fill: none; stroke: #0b1733; stroke-width: 1.1; }
+.street-drop.is-lit { stroke: var(--light); stroke-opacity: 0.75; }
+.street-pulse {
+  fill: #fff6d8;
+  filter: drop-shadow(0 0 4px var(--light)) drop-shadow(0 0 9px var(--light));
+}
+
+/* --- Nhà bấm được --- */
+button.street-house {
+  display: flex; align-items: flex-end; padding: 0; border-radius: var(--radius);
+}
+.street-column { display: flex; flex: none; flex-direction: column; align-items: center; }
+/* Viền tiêu điểm vẽ vào trong để vùng cuộn không cắt mất. */
+.street button.street-house:focus-visible {
+  outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--ink);
+}
+button.street-house:hover .hart { filter: brightness(1.12); }
+button.street-house:hover .street-plate { filter: brightness(1.18); }
+.street-base { display: flex; flex: none; align-items: center; justify-content: center; max-width: 100%; }
+.street-plate {
+  display: flex; align-items: center; gap: 5px; height: 22px; max-width: 140px; padding: 0 7px;
+  border-radius: 3px; background: var(--plate); color: #fff; white-space: nowrap;
+  font: 600 13px/20px var(--font-sign);
+  box-shadow: inset 0 0 0 1px var(--plate), inset 0 0 0 2px #ffffffb0;
+}
+.is-strip .street-plate { height: 19px; padding: 0 6px; font-size: 12px; line-height: 17px; }
+.is-small .street-plate { height: 22px; padding: 0 6px; font-size: 12px; }
+.street-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.is-off .street-plate { background: #4b5b78; box-shadow: none; }
+.street-house[aria-current] .street-plate {
+  background: #fff; color: var(--plate); box-shadow: inset 0 0 0 2px var(--plate);
+}
+.kind-lot .street-plate { background: #6d4a35; box-shadow: inset 0 0 0 1px #6d4a35, inset 0 0 0 2px #ffffff90; }
+.street-lot-art { display: block; flex: none; pointer-events: none; transition: filter 0.4s; }
+.blackout .street-lot-art { filter: brightness(0.45) saturate(0.6); }
+.street-hint {
+  position: absolute; right: 4px; padding: 6px 10px; border-radius: var(--radius);
+  background: #0c1a38d0; color: #fff; font-size: 13px; line-height: 1.4; text-align: left;
+  white-space: normal; text-wrap: balance;
+}
+
+/* Phong thư ở cửa: chỉ cho tin chưa đọc. */
+.street-mail {
+  position: absolute; display: flex; align-items: center; gap: 3px; height: 19px; min-width: 26px;
+  justify-content: center; padding: 0 4px; border-radius: 2px; background: #fff; color: var(--bell);
+  font: 700 12px/19px var(--font-text); box-shadow: 0 0 0 1px #0c1a3855, 0 2px 0 #0003;
+}
+.street-mail svg { width: 11px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+.is-strip .street-mail { height: 15px; min-width: 22px; gap: 2px; padding: 0 3px; font-size: 11px; line-height: 15px; }
+.is-strip .street-mail svg { width: 9px; height: 7px; }
+
+/* --- Lên đèn lần lượt, BUZZ, báo hiệu khi giảm chuyển động --- */
+.street-row.is-waking :is(.h-wall, .h-paint, .h-glass, .h-lamp, .h-cell, .street-lot-art) {
+  transition-delay: var(--delay);
+}
+.street-house[data-shake] .hart { animation: street-shake 0.45s 2; transform-origin: 50% 100%; }
+@keyframes street-shake {
+  15%, 55% { transform: rotate(-4deg) translateX(-1px); }
+  35%, 75% { transform: rotate(4deg) translateX(1px); }
+}
+.street-house[data-flash] .street-plate { outline: 3px solid var(--light); outline-offset: 0; }
+
+/* --- Lời thoại --- */
+.street-talk {
+  position: absolute; z-index: 3; height: 28px; padding: 0 11px; border-radius: 10px;
+  background: #fff; color: var(--ink); font-size: 13px; line-height: 28px; pointer-events: none;
+  box-shadow: 0 2px 6px #0c1a3840;
+  animation: street-pop 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.street-talk::after {
+  content: ""; position: absolute; top: 100%; left: var(--tail); width: 10px; height: 6px;
+  background: #fff; clip-path: polygon(0 0, 100% 0, 15% 100%);
+}
+.street-talk p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes street-pop { from { scale: 0.6; opacity: 0; } }
+.street-dots { display: flex; justify-content: center; align-items: center; gap: 4px; height: 100%; }
+.street-dots i {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--ink-soft);
+  animation: street-dot 1s infinite ease-in-out;
+}
+.street-dots i:nth-child(2) { animation-delay: 0.15s; }
+.street-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes street-dot { 30% { translate: 0 -3px; opacity: 0.45; } }
+
+/* --- Nút góc phải, nút ở mép --- */
+.street-tools { position: absolute; z-index: 4; top: 6px; right: 10px; display: flex; gap: 6px; }
+.street-tools button {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 24px; min-width: 28px;
+  justify-content: center; padding: 0 8px; border-radius: var(--radius); background: #0c1a38d0;
+  color: #fff; font-size: 13px; white-space: nowrap;
+}
+.street-tools button:hover { background: #0c1a38; }
+.street-edge {
+  position: absolute; z-index: 4; bottom: 34px; display: inline-flex; align-items: center; gap: 4px;
+  min-height: 26px; padding: 0 9px; border-radius: 13px; background: #fff; color: var(--bell);
+  font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px #0c1a3866;
+}
+.street-edge.at-left { left: 8px; }
+.street-edge.at-right { right: 8px; }
+.street-edge.at-right { flex-direction: row-reverse; }
+.street-edge.at-right svg { scale: -1 1; }
+/* Dải thấp: nút nằm trên phần nhà, ngay trên vỉa hè, để không che bảng tên. */
+.is-strip .street-edge { bottom: 27px; min-height: 21px; }
+
+/* --- Mất điện --- */
+.street-outage {
+  position: absolute; z-index: 5; top: 14px; left: 50%; translate: -50% 0; width: max-content;
+  max-width: calc(100% - 24px); padding: 8px 20px; border-radius: var(--radius);
+  background: #0c1a38ed; color: #fff; text-align: center; pointer-events: none;
+}
+.street-outage span { display: block; font: 600 22px/1.2 var(--font-sign); }
+.street-outage small { display: block; font-size: 13.5px; }
+.is-strip .street-outage { top: 8px; padding: 4px 16px; }
+.is-strip .street-outage span { font-size: 18px; }
+.is-strip .street-outage small { font-size: 13px; }
+
+/* Có điện: vùng báo vẫn nằm trong cây trợ năng nhưng không chiếm chỗ. */
+.street .street-outage:empty { margin: 0; padding: 0; background: none; }
+
+/* --- Thu gọn: một hàng bảng tên --- */
+.street.is-small { display: flex; align-items: center; background: var(--sky-2); }
+.is-small .street-view { flex: 1; }
+.is-small button.street-house { bottom: 0; align-items: center; }
+.is-small .street-base { width: 100%; }
+.is-small .street-tools { position: static; flex: none; padding: 0 10px 0 6px; }
+.is-small .street-outage {
+  position: static; translate: none; flex: none; max-width: 70%; margin-left: 8px; padding: 0 10px;
+  font: 600 14px/26px var(--font-sign);
+}
+/* Nền đặc cao hết dải, mép mờ dần: bảng tên trôi xuống dưới không bị cắt dở chữ. */
+.is-small .street-edge {
+  bottom: 0; height: 100%; gap: 0; padding: 0 4px; border-radius: 0; background: var(--sky-2); box-shadow: none;
+}
+.is-small .street-edge.at-left { left: 0; }
+.is-small .street-edge.at-right { right: 0; }
+.is-small .street-edge > span, .is-small .street-edge > svg {
+  height: 22px; background: #fff; box-sizing: border-box;
+}
+.is-small .street-edge > svg { width: 17px; padding-left: 3px; border-radius: 11px 0 0 11px; }
+.is-small .street-edge > span { padding: 0 7px 0 1px; border-radius: 0 11px 11px 0; line-height: 22px; }
+/* Mũi tên bên phải bị lật bằng scale nên góc bo của nó tự đổi bên, chữ thì không. */
+.is-small .street-edge.at-right > span { padding: 0 1px 0 7px; border-radius: 11px 0 0 11px; }
+.is-small .street-edge::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 18px; pointer-events: none;
+}
+.is-small .street-edge.at-left::after { left: 100%; background: linear-gradient(90deg, var(--sky-2), transparent); }
+.is-small .street-edge.at-right::after { right: 100%; background: linear-gradient(-90deg, var(--sky-2), transparent); }
+.is-small .street-edge .words { display: none; }
+/* Chấm đèn: bốn trạng thái khác nhau cả về hình, không chỉ màu. */
+.street-bulb { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--light); }
+.street-bulb.porch { background: linear-gradient(90deg, var(--light) 50%, #0b1733 50%); box-shadow: 0 0 0 1px var(--light); }
+.street-bulb.shut { background: linear-gradient(var(--light) 33%, #0b1733 33% 67%, var(--light) 67%); }
+.street-bulb.off { background: transparent; box-shadow: inset 0 0 0 1.5px #c9d3e0; }
+.blackout .street-bulb { background: transparent; box-shadow: inset 0 0 0 1.5px #c9d3e0; }
+.street-count {
+  flex: none; min-width: 16px; padding: 0 4px; border-radius: 3px; background: var(--bell); color: #fff;
+  font: 700 11px/16px var(--font-text); text-align: center;
+}
+
+@media (max-width: 760px) {
+  .street-tools .street-home, .street-toggle span { display: none; }
+  .street-tools { right: 6px; }
+  /* Chỉ số và mũi tên để không che bảng tên; aria-label của nút vẫn đủ chữ. */
+  .street-edge { padding: 0 6px; }
+  .street-edge .words { display: none; }
+  .is-strip .street-outage { left: 8px; translate: none; max-width: calc(100% - 52px); }
+  .is-small .street-tools { padding: 0 6px 0 4px; }
+}

@@ -1,0 +1,70 @@
+/* --- Danh sách: ba tab khi hẹp, ba cột khi ở đầu xóm và đủ rộng --- */
+.sidebar { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); background: var(--lime); }
+.has-conv .sidebar { border-right: 1px solid var(--line); }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+.tabs button {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px;
+  padding: 6px 4px; color: var(--ink-soft); font-weight: 600;
+}
+.tabs button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.tabs button[aria-current] { color: var(--plate); box-shadow: inset 0 -3px var(--plate); }
+/* Vòng tiêu điểm vẽ vào trong để không bị khung cuộn cắt mất. */
+.tabs button:focus-visible, .row:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--ink); }
+.panel { overflow-y: auto; min-height: 0; padding: 10px 8px; }
+.panel:focus-visible { outline-offset: -3px; }
+/* Bố cục tab: ba khung chồng một chỗ. Ẩn bằng visibility (không nhận tiêu điểm,
+   giữ được chỗ cuộn); hộp thoại đang mở trong khung bị ẩn vẫn phải hiện. */
+.panes { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+.pane { grid-area: 1 / 1; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; }
+.pane.off { visibility: hidden; }
+.pane dialog[open] { visibility: visible; }
+/* Đầu xóm mà chưa đủ rộng cho ba cột: nội dung tab gọn ở giữa, thanh cuộn vẫn ở mép. */
+.app:not(.has-conv) .sidebar:not(.wide) :is(.tabs, .panel) {
+  padding-inline: max(8px, (100% - 640px) / 2);
+}
+
+.sidebar.wide { grid-template-rows: minmax(0, 1fr); }
+.columns {
+  display: grid; grid-template: minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); gap: 24px;
+  width: 100%; max-width: 1240px; min-height: 0; margin: 0 auto; padding: 18px 16px 0;
+}
+/* Mỗi cột cuộn riêng, tiêu đề đứng yên. */
+.column { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
+.column h2 { display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 17px; }
+
+.row {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center;
+  column-gap: 10px; width: 100%; padding: 7px 8px; border-radius: var(--radius); text-align: left;
+}
+button.row { transition: background 150ms ease-out; }
+button.row:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.row[aria-current] { background: var(--plate-soft); }
+.row > .avatar { grid-area: 1 / 1 / 3; }
+.row-name { grid-area: 1 / 2; font-weight: 600; }
+.row-meta { grid-area: 1 / 3; justify-self: end; color: var(--ink-soft); font-size: 12px; }
+.row-sub { grid-area: 2 / 2; color: var(--ink-soft); font-size: 13px; }
+.row-span { grid-column: 2 / -1; }
+.row-count { grid-area: 2 / 3; justify-self: end; }
+.row-actions { grid-area: 1 / 3 / 3; display: flex; gap: 6px; }
+.row.is-offline .row-name { color: var(--ink-soft); }
+.search { display: flex; gap: 6px; margin-bottom: 8px; }
+.section { margin-bottom: 8px; }
+.section summary { padding: 6px 8px; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--plate); }
+
+/* --- Hộp thoại "Nhà mình" --- */
+.status-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.status-picker label { position: relative; display: grid; }
+/* Radio thật vẫn nhận bàn phím, chỉ ẩn hình tròn đi. */
+.status-picker input { position: absolute; opacity: 0; pointer-events: none; }
+.status-picker span {
+  display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 2px;
+  border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer;
+  font-size: 13px; font-weight: 400; text-align: center;
+}
+.status-picker input:checked + span {
+  border-color: var(--plate); background: var(--plate-soft); box-shadow: inset 0 0 0 1px var(--plate);
+  font-weight: 600;
+}
+.status-picker input:focus-visible + span { outline: 3px solid var(--light); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+.status-picker + .hint { margin-top: 6px; }
+.logout { justify-self: start; }

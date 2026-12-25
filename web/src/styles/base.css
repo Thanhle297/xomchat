@@ -1,0 +1,227 @@
+/* --- Phông đóng gói sẵn (OFL-1.1), chỉ tập con latin và vietnamese --- */
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 400;
+  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-400-normal.woff2") format("woff2");
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 600;
+  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-600-normal.woff2") format("woff2");
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 700;
+  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-700-normal.woff2") format("woff2");
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 400;
+  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 600;
+  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 700;
+  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Phudu Variable"; font-style: normal; font-display: swap; font-weight: 300 900;
+  src: url("@fontsource-variable/phudu/files/phudu-vietnamese-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: "Phudu Variable"; font-style: normal; font-display: swap; font-weight: 300 900;
+  src: url("@fontsource-variable/phudu/files/phudu-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+:root {
+  --sky-1: #14284e;
+  --sky-2: #2b5580;
+  --sky-3: #7fa0a8;
+  --sky-4: #e8b98a;
+  --light: #ffc84a; /* đèn: chỉ cho "đang có mặt" và vòng tiêu điểm */
+  --plate: #17479e; /* biển số nhà tráng men */
+  --plate-soft: #dce7f7;
+  --bell: #c92a22; /* chuông: chỉ cho BUZZ, chưa đọc, lỗi */
+  --lime: #f1f5f5;
+  --paper: #ffffff;
+  --ink: #14233f;
+  --ink-soft: #51607a;
+  --line: #cfd9dc;
+  --field-line: #8393a6;
+  --night: #14284e;
+  --kerb: #a9b6bb;
+  --font-text: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-sign: "Phudu Variable", "Be Vietnam Pro", sans-serif; /* chỉ có dạng in hoa */
+  --radius: 4px;
+  --z-float: 10;
+  --z-toast: 20;
+  font: 15px/1.5 var(--font-text);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, fieldset { margin: 0; padding: 0; }
+ul { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+button:disabled { cursor: default; opacity: 0.55; }
+/* Viền vàng kèm vòng mực: thấy được trên cả nền sáng lẫn nền tối. */
+:focus-visible { outline: 3px solid var(--light); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+/* Ô nhập chữ (ô soạn lúc nào cũng được focus) thì chỉ viền xanh mảnh cho đỡ chói. */
+:is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus-visible {
+  outline: 2px solid var(--plate); outline-offset: -1px; box-shadow: none;
+}
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.muted, .hint { color: var(--ink-soft); font-size: 13px; }
+.hint { padding: 12px; }
+.error { color: var(--bell); font-size: 13px; }
+.link { padding: 0; color: var(--plate); text-decoration: underline; text-underline-offset: 2px; }
+
+/* --- Điều khiển --- */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 38px; padding: 0 14px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--paper); font-weight: 600; white-space: nowrap;
+  transition: background 150ms ease-out;
+}
+.button:hover:not(:disabled) { background: var(--lime); }
+/* Nút chính: biển số nhà tráng men, viền trắng chìm bên trong. */
+.button.primary {
+  background: var(--plate); border-color: var(--plate); color: #fff;
+  font-family: var(--font-sign); font-size: 17px;
+  /* Chữ Phudu in hoa có dấu nằm lệch lên trên: đẩy xuống cho dấu khỏi chạm viền trắng. */
+  padding-top: 0.1em;
+  box-shadow: inset 0 0 0 2px var(--plate), inset 0 0 0 3.5px #ffffffc8;
+}
+.button.primary:hover:not(:disabled) {
+  background: #0f3680; border-color: #0f3680;
+  box-shadow: inset 0 0 0 2px #0f3680, inset 0 0 0 3.5px #ffffffc8;
+}
+.button.primary:focus-visible {
+  box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--plate), inset 0 0 0 3.5px #ffffffc8;
+}
+.button.danger { background: var(--bell); border-color: var(--bell); color: #fff; }
+.button.danger:hover:not(:disabled) { background: #a8221c; }
+.button.small { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.button.primary.small { padding: 0.1em 12px 0; font-size: 14px; }
+.button.wide { width: 100%; margin-bottom: 8px; }
+.icon-button {
+  display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px;
+  border-radius: var(--radius); transition: background 150ms ease-out;
+}
+.icon-button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+input:not([type="checkbox"], [type="radio"]), textarea, select {
+  width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--field-line);
+  border-radius: var(--radius); background: var(--paper);
+}
+::placeholder { color: var(--ink-soft); opacity: 1; }
+label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+label small { color: var(--ink-soft); font-weight: 400; }
+label input { font-weight: 400; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; padding: 4px 0; }
+.check input { width: 18px; height: 18px; accent-color: var(--plate); }
+.badge {
+  display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px;
+  padding: 0 6px; border-radius: 3px; background: var(--bell); color: #fff;
+  font-size: 12px; font-weight: 700;
+}
+
+/* Ảnh đại diện là nhà nhỏ: không bo tròn, không nền. */
+.avatar {
+  position: relative; display: inline-grid; place-items: end center; flex: none;
+  width: 34px; height: 38px;
+}
+/* Rộng 30px để thẳng hàng với khoảng trống trong cụm tin. */
+.avatar.small { width: 30px; height: 31px; }
+.avatar.small > .hart { width: 28px; height: 31px; }
+
+/* --- Hình nhà (House.jsx): đổi đèn chỉ bằng data-light --- */
+.hart { display: block; flex: none; pointer-events: none; --unlit: #0f1d3d; --unsure: #5d7390; }
+/* Pha vôi trắng trước để màu đại diện tối vẫn trông như nhà sáng đèn. */
+.hart .h-wall { fill: color-mix(in oklab, color-mix(in oklab, var(--c) 70%, #e6ecee) 84%, var(--night)); }
+.hart .h-paint { fill: var(--f); }
+.hart .h-shade { fill: #0c1a38; opacity: 0.22; }
+.hart .h-line { fill: none; stroke: #0c1a38; stroke-opacity: 0.5; }
+.hart :is(.h-glass, .h-lamp) { fill: var(--light); }
+.hart .h-halo { fill: var(--light); opacity: 0.4; }
+.hart .h-slat { display: none; fill: none; stroke: #0c1a38; stroke-width: 3.2; }
+.hart :is(.h-wall, .h-paint, .h-glass, .h-lamp, .h-cell) { transition: fill 0.4s; }
+.hart .h-cell[data-w="on"] { fill: var(--light); }
+.hart .h-cell[data-w="off"] { fill: var(--unlit); }
+.hart .h-cell[data-w="unknown"] { fill: var(--unsure); }
+.hart[data-light="porch"] .h-glass { fill: var(--unlit); }
+.hart[data-light="shut"] .h-slat { display: inline; }
+.hart[data-light="unknown"] :is(.h-glass, .h-lamp) { fill: var(--unsure); }
+.hart[data-light="unknown"] .h-glow { display: none; }
+/* Tắt đèn, hoặc cả xóm mất điện (.blackout). Đặt cuối để đè các luật trên. */
+:is(.hart[data-light="off"], .blackout .hart) .h-wall { fill: color-mix(in oklab, var(--c) 24%, var(--night)); }
+:is(.hart[data-light="off"], .blackout .hart) .h-paint { fill: color-mix(in oklab, var(--f) 28%, var(--night)); }
+:is(.hart[data-light="off"], .blackout .hart) :is(.h-glass, .h-lamp, .h-cell) { fill: var(--unlit); }
+:is(.hart[data-light="off"], .blackout .hart) :is(.h-glow, .h-slat) { display: none; }
+
+/* --- Khung chính: dãy phố ở trên; dưới là danh sách, hoặc danh sách và cửa sổ chat --- */
+.app { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.app.has-conv { grid-template-columns: 320px minmax(0, 1fr); }
+/* Ghi rõ cột để thông báo ở màn hẹp nằm đè lên được mà không đẩy chúng đi. */
+.sidebar { grid-area: 2 / 1; min-height: 0; }
+.chat { grid-row: 2; grid-column: -2 / -1; min-height: 0; }
+.splash { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.splash p { place-self: center; padding: 24px; color: var(--ink-soft); text-align: center; }
+/* Chuyển cảnh (transition.js): dãy phố đổi chiều cao, ảnh cũ và mới giữ nguyên cỡ
+   và bị cắt bớt chứ không kéo méo; phần còn lại mờ dần nhanh. */
+.app > .street { view-transition-name: street; }
+/* Nền trời phía sau: phần chỉ có một trong hai ảnh không bị lộ nền trắng. */
+::view-transition-group(street) { animation-duration: 260ms; overflow: clip; background: var(--sky-1); }
+::view-transition-old(street), ::view-transition-new(street) {
+  height: 100%; object-fit: none; object-position: left bottom; animation-duration: 260ms;
+}
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
+
+/* --- Hộp thoại, thông báo --- */
+dialog {
+  width: min(420px, calc(100vw - 32px)); max-height: 85dvh; margin: auto; padding: 20px;
+  border: 0; border-radius: 8px; color: var(--ink);
+}
+/* Trình duyệt cũ không cho ::backdrop dùng biến, nên ghi thẳng màu mực. */
+dialog::backdrop { background: rgb(20 35 63 / 0.5); }
+dialog form { display: grid; gap: 14px; }
+dialog h2 { font-size: 18px; overflow-wrap: anywhere; }
+dialog .hint { padding: 0; }
+dialog legend { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Góc dưới bên trái: đè lên cuối danh sách, không che ô soạn hay đầu cửa sổ chat. */
+.toasts { position: fixed; left: 12px; bottom: 12px; z-index: var(--z-toast); display: grid; gap: 8px; }
+.toast {
+  display: flex; align-items: center; gap: 10px; max-width: 296px; padding: 8px 8px 8px 14px;
+  border-radius: var(--radius); background: var(--ink); color: #fff; font-size: 14px;
+  animation: appear 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast .link { color: #fff; font-weight: 700; }
+.toast .icon-button:hover { background: rgb(255 255 255 / 0.15); }
+@keyframes appear { from { opacity: 0; translate: 0 8px; } }
+
+/* Màn hình hẹp: mỗi lúc chỉ hiện danh sách hoặc cửa sổ chat. */
+@media (max-width: 760px) {
+  .app.has-conv { grid-template-columns: minmax(0, 1fr); }
+  .has-conv .sidebar { display: none; }
+  /* Thông báo nằm ngay dưới dãy phố, dãy cao bao nhiêu cũng được. */
+  .toasts { position: static; grid-area: 2 / 1; align-self: start; justify-self: stretch; padding: 0 12px; }
+  .toast { max-width: none; justify-content: space-between; }
+  .toast:first-child { margin-top: 8px; }
+  @keyframes appear { from { opacity: 0; translate: 0 -8px; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}

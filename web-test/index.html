@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XómChat</title>
+<link rel="icon" id="favicon">
+<style>
+/* Trang test cho backend XómChat: HTML/CSS/JS thuần, không cần build.
+   Nguồn gốc bộ màu: docs/GIAO-DIEN.md */
+:root {
+  --ink: #26261f; --muted: #5f6258; --alert: #c0231f; --paper: #ffffff;
+  /* Skin Oải hương: messenger khoảng 2004-2007 */
+  --title: linear-gradient(#c9c0fa, #9d96df 14%, #7772c4 52%, #6a66b8);
+  --frame: #55528e;
+  --chrome: #f4f5ea; --chrome-ink: #26261f; --chrome-dim: #5f6258; --edge: #b4b6ac;
+  --menu: linear-gradient(#cfd1c9, #c0c2ba); --menu-ink: #26261f; --menu-hover: #e4e5dd;
+  --tab: #dfe0d6; --tab-ink: #4a4c44; --tab-on: #f4f5ea; --tab-on-ink: #2b2875;
+  --btn: linear-gradient(#ffffff, #e0e2d7); --btn-ink: #26261f; --btn-edge: #8f9187;
+  --hover: #eceafa; --select: #d9d5f5; --link: #2f5fb3;
+  --nick-me: #26261f; --nick-them: #2a1fa8; --text-them: #1f6f9c;
+}
+:root[data-skin="man"] {
+  /* Skin Tím mận: messenger khoảng 2008-2012 */
+  --title: linear-gradient(#b184ab, #975d8f 14%, #873d7a 70%, #7c3570);
+  --frame: #5a1f52;
+  --chrome: #843a77; --chrome-ink: #ffffff; --chrome-dim: #f3dcef; --edge: #5f2257;
+  --menu: #843a77; --menu-ink: #ffffff; --menu-hover: #6e235f;
+  --tab: #6e235f; --tab-ink: #f3dcef; --tab-on: #a5719d; --tab-on-ink: #ffffff;
+  --btn: linear-gradient(#8f4f88, #5f176f); --btn-ink: #ffffff; --btn-edge: #4a1244;
+  --hover: #f7ecf5; --select: #e6cbe2; --link: #6e235f;
+  --nick-me: #1b43b8; --nick-them: #b3201c; --text-them: #26261f;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 14px/1.45 Tahoma, Verdana, "DejaVu Sans", sans-serif; color: var(--ink);
+  /* Đồi cỏ trời xanh kiểu Windows XP, tự vẽ */
+  background: #5b93e6 url("nen.svg") center bottom / cover no-repeat fixed;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+input, textarea, select { color: var(--ink); background: var(--paper); border: 1px solid var(--btn-edge); padding: 4px 6px; border-radius: 2px; min-width: 0; }
+button { background: var(--btn); color: var(--btn-ink); border: 1px solid var(--btn-edge); padding: 4px 10px; border-radius: 3px; cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { filter: brightness(1.06) saturate(1.2); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid #f5a81c; outline-offset: 1px; }
+label { display: grid; gap: 3px; }
+.face { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
+
+.win { background: var(--chrome); color: var(--chrome-ink); border: 1px solid var(--frame); border-radius: 7px 7px 3px 3px; display: flex; flex-direction: column; min-height: 0; min-width: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.45), 3px 4px 9px rgba(15,20,50,.45); padding: 0 4px 4px; }
+.bar { background: var(--title); color: #fff; margin: 0 -4px; padding: 5px 8px; min-height: 31px; font-weight: bold; text-shadow: 0 1px 1px rgba(30,20,70,.75); display: flex; align-items: center; gap: 6px; border-radius: 6px 6px 0 0; border-bottom: 1px solid var(--frame); }
+.bar > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu { background: var(--menu); color: var(--menu-ink); display: flex; align-items: center; gap: 2px; padding: 2px 4px; margin: 0 -3px; min-height: 29px; }
+.menu button { background: none; border-color: transparent; color: inherit; padding: 3px 7px; }
+.menu button:hover, .menu button[aria-pressed=true] { background: var(--menu-hover); }
+.menu .push { margin-left: auto; }
+.menu form { display: flex; gap: 4px; } .menu form input { width: 128px; padding: 2px 6px; }
+.menu label { white-space: nowrap; display: flex; align-items: center; gap: 5px; } .menu select { padding: 1px 3px; }
+
+#login { width: min(300px, calc(100% - 24px)); margin: 0 auto; position: relative; top: 11vh; }
+#login form { display: grid; gap: 11px; padding: 14px 22px 18px; }
+#login h1 { margin: 0; text-align: center; font-size: 24px; line-height: 1.2; }
+#login h1 img { width: 76px; height: 76px; display: block; margin: 0 auto 2px; }
+.check { display: flex; align-items: center; gap: 7px; }
+.error { color: var(--alert); background: #fff; border: 1px solid var(--alert); padding: 5px 8px; margin: 0; }
+#switchMode { background: none; border: 0; color: inherit; text-decoration: underline; }
+
+#app { height: 100%; display: grid; grid-template-columns: clamp(270px, 24vw, 340px) minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1480px; margin: 0 auto; }
+#app.logging { grid-template-columns: clamp(250px, 21vw, 320px) minmax(0, 1fr) clamp(220px, 21vw, 320px); max-width: 1800px; }
+
+.me { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 1px 9px; padding: 8px 5px; align-items: center; }
+.me #meAva { grid-row: 1 / 3; }
+.me .who { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.me .who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me .say { display: flex; gap: 4px; min-width: 0; }
+.me select { border: 0; background: none; color: inherit; padding: 2px 0; margin-left: -4px; cursor: pointer; }
+.me select option { color: var(--ink); background: #fff; }
+#statusMsg { flex: 1; background: transparent; border-color: transparent; color: inherit; padding: 2px 4px; }
+#statusMsg::placeholder { color: var(--chrome-dim); opacity: 1; }
+#statusMsg:hover, #statusMsg:focus { background: #fff; color: var(--ink); border-color: var(--btn-edge); }
+#statusMsg:hover::placeholder, #statusMsg:focus::placeholder { color: var(--muted); }
+.ava { width: 48px; height: 48px; display: grid; place-items: center; font-size: 22px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); border: 1px solid var(--btn-edge); box-shadow: inset 0 0 0 2px #fff; }
+.ava.big { width: 100%; height: auto; aspect-ratio: 1; font-size: 44px; }
+
+.tabs { display: flex; gap: 2px; padding: 0 3px; }
+.tabs button { background: var(--tab); color: var(--tab-ink); border-color: var(--edge); border-bottom: 0; border-radius: 6px 6px 0 0; padding: 4px 9px; margin-top: 3px; }
+.tabs button[aria-selected=true] { background: var(--tab-on); color: var(--tab-on-ink); font-weight: bold; margin-top: 0; padding-bottom: 7px; }
+.tools { display: flex; gap: 2px; padding: 5px 3px; border-top: 1px solid var(--edge); }
+.tools button { background: none; border-color: transparent; color: var(--chrome-ink); display: grid; justify-items: center; gap: 1px; font-size: 11px; padding: 3px 8px; }
+.tools button:hover, .tools button[aria-expanded=true] { border-color: var(--edge); background: rgba(255,255,255,.28); }
+.tools svg { width: 26px; height: 24px; }
+.drawer { background: var(--paper); color: var(--ink); border: 1px solid var(--edge); border-bottom: 0; padding: 8px; display: grid; gap: 7px; }
+.drawer button { justify-self: end; }
+#groupFriends { display: grid; gap: 4px; max-height: 120px; overflow: auto; }
+
+.sheet { background: var(--paper); color: var(--ink); border: 1px solid var(--edge); overflow: auto; flex: 1; min-height: 0; }
+.sheet summary { cursor: pointer; color: var(--link); font-weight: bold; padding: 5px 7px 3px; }
+.row { display: flex; align-items: center; }
+.row:hover { background: var(--hover); }
+.row[aria-current=true] { background: var(--select); }
+.row .open { flex: 1; min-width: 0; background: none; border: 0; border-radius: 0; color: inherit; text-align: left; display: flex; gap: 6px; align-items: center; padding: 6px 8px 6px 16px; filter: none !important; transform: none !important; }
+.row .open > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .open > span:first-of-type { flex: 1; }
+.row small { color: var(--muted); font-size: 12px; }
+.row > button:not(.open) { padding: 1px 7px; margin-right: 5px; font-size: 12px; }
+.row > .quiet { opacity: 0; } .row:hover > .quiet, .row > .quiet:focus-visible { opacity: 1; }
+@media (hover: none) { .row > .quiet { opacity: 1; } }
+.badge { background: var(--alert); color: #fff; border-radius: 8px; padding: 0 6px; font-size: 11px; font-weight: bold; }
+.empty { padding: 10px 12px; color: var(--muted); margin: 0; }
+.foot { padding: 5px 5px 1px; font-size: 11px; color: var(--chrome-dim); min-height: 21px; }
+
+.talk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(120px, 12vw, 170px); gap: 10px; padding-top: 6px; }
+.left { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.whom { padding: 3px 5px 6px; display: flex; gap: 6px; align-items: center; min-width: 0; }
+.whom span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#msgs { padding: 10px 14px; font-size: 16px; line-height: 1.5; }
+.msg { margin: 0 0 6px; overflow-wrap: anywhere; white-space: pre-wrap; max-width: 90ch; color: var(--text-them); }
+.msg b { color: var(--nick-them); font-size: 15px; }
+.msg.mine { color: var(--ink); } .msg.mine b { color: var(--nick-me); }
+.msg time { color: var(--muted); font-size: 11px; margin-left: 6px; }
+.msg.system { color: var(--muted); font-style: italic; font-size: 14px; }
+.msg.rung strong { color: var(--alert); font-size: 19px; }
+.emo { width: 28px; height: 28px; vertical-align: -8px; }
+#typing { min-height: 20px; padding: 1px 5px; color: var(--chrome-dim); font-size: 12px; }
+.format { display: flex; align-items: center; gap: 4px; padding: 0 0 4px; position: relative; }
+.format button { padding: 4px 12px; }
+#buzz { font-weight: bold; }
+#picker { position: absolute; left: 0; bottom: 100%; background: #fffff4; border: 1px solid var(--btn-edge); box-shadow: 3px 3px 5px rgba(0,0,0,.3); padding: 5px; display: grid; grid-template-columns: repeat(6, 38px); z-index: 3; }
+#picker button { background: none; border-color: transparent; padding: 3px; height: 36px; }
+#picker .emo { width: 28px; height: 28px; display: block; margin: auto; }
+#picker button:hover { background: var(--select); border-color: var(--btn-edge); }
+#compose { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+#compose textarea { resize: none; height: 78px; font-size: 16px; padding: 8px 10px; }
+.right { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+#peer { min-height: 0; display: flex; flex-direction: column; flex: 1; gap: 4px; }
+#peer .sheet { flex: 0 1 auto; } #peer .sheet .p { display: flex; gap: 5px; padding: 2px 5px; align-items: center; }
+#peer .p span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#blank { margin: auto; text-align: center; max-width: 32ch; padding: 20px; }
+#blank img { width: 58px; height: 58px; display: block; margin: 0 auto 8px; }
+
+#log { padding: 5px 8px; font-size: 11.5px; }
+#log details { border-bottom: 1px solid #e6e6de; }
+#log summary { font-weight: normal; padding: 2px 0; color: var(--ink); }
+#log pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 6px; }
+#log .out summary { color: var(--link); } #log .err summary { color: var(--alert); }
+#toast { position: fixed; left: 50%; top: 24px; transform: translateX(-50%); background: #fffff0; color: var(--ink); border: 1px solid #55564c; padding: 8px 14px; border-radius: 5px; box-shadow: 2px 3px 7px rgba(0,0,0,.4); max-width: calc(100% - 32px); z-index: 9; }
+
+@keyframes shake { 0%,100% { transform: none; } 20%,60% { transform: translate(-9px, 4px); } 40%,80% { transform: translate(9px, -4px); } }
+.shaking { animation: shake .3s 3; }
+@media (prefers-reduced-motion: reduce) { .shaking { animation: none; outline: 5px solid #f5a81c; } }
+#back { display: none; }
+/* Mở Nhật ký ở cửa sổ hẹp: bỏ cột ảnh để khung chat không bị ép */
+@media (max-width: 1200px) { #app.logging .talk { grid-template-columns: minmax(0, 1fr); } #app.logging .right { display: none; } }
+@media (max-width: 760px) {
+  #app, #app.logging { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 6px; gap: 6px; }
+  #app.logging { grid-template-rows: minmax(0, 1fr) 200px; }
+  #app:not(.chatting) #chat, #app.chatting #side { display: none; }
+  #back { display: inline-block; }
+  .talk { grid-template-columns: minmax(0, 1fr); } .right { display: none; }
+  .menu { flex-wrap: wrap; }
+  .drawer input, #compose textarea, #login input { font-size: 16px; }
+  .row .open { padding-top: 8px; padding-bottom: 8px; }
+}
+</style>
+</head>
+<body>
+
+<section id="login" class="win" hidden>
+  <div class="bar"><span>Đăng nhập XómChat</span></div>
+  <form id="loginForm">
+    <h1><img alt="" data-face="online">XómChat</h1>
+    <label>Tên đăng nhập <input name="username" autocomplete="username" required maxlength="20" autocapitalize="none"></label>
+    <label id="nameField" hidden>Tên hiển thị <input name="display_name" maxlength="40"></label>
+    <label>Mật khẩu <input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+    <label class="check"><input type="checkbox" name="invisible"> Đăng nhập ẩn</label>
+    <p class="error" id="loginError" role="alert" hidden></p>
+    <button id="loginBtn">Đăng nhập</button>
+    <button type="button" id="switchMode">Tạo tài khoản mới</button>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <section id="side" class="win">
+    <div class="bar"><img class="face" alt="" data-face="online"><span>XómChat</span></div>
+    <div class="menu">
+      <button id="logout">Đăng xuất</button>
+      <label class="push">Giao diện <select id="skin"><option value="oai">Oải hương</option><option value="man">Tím mận</option></select></label>
+    </div>
+    <form class="me" id="statusForm">
+      <div id="meAva"></div>
+      <div class="who"><span id="meFace"></span><strong id="meName"></strong></div>
+      <div class="say"><select id="status" aria-label="Trạng thái">
+          <option value="online">Trực tuyến</option><option value="away">Đi vắng</option>
+          <option value="busy">Đang bận</option><option value="invisible">Ẩn mình</option>
+        </select>
+        <input id="statusMsg" maxlength="100" placeholder="Câu trạng thái" title="Nhấn Enter để lưu" aria-label="Câu trạng thái, Enter để lưu"></div>
+    </form>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="buddies" aria-selected="true">Bạn bè</button>
+      <button role="tab" data-tab="convs" aria-selected="false">Trò chuyện</button>
+      <button role="tab" data-tab="rooms" aria-selected="false">Phòng</button>
+    </div>
+    <div class="tools">
+      <button data-drawer="addForm" aria-expanded="false"><svg viewBox="0 0 26 24"><circle cx="15" cy="12" r="8" fill="#ffd042" stroke="#a86f00"/><path d="M11.500 14.500q3.500 3 7 0M12.500 10v1.500M17.500 10v1.500" fill="none" stroke="#5a3a00" stroke-width="1.300" stroke-linecap="round"/><path d="M5 3v10M0 8h10" stroke="#fff" stroke-width="5"/><path d="M5 4v8M1 8h8" stroke="#3c9a2e" stroke-width="3"/></svg>Thêm bạn</button>
+      <button data-drawer="groupForm" aria-expanded="false"><svg viewBox="0 0 26 24"><g stroke="#a86f00"><circle cx="8" cy="9" r="6.500" fill="#ffe08a"/><circle cx="17" cy="14" r="7.500" fill="#ffd042"/></g><path d="M14 16.500q3 2.500 6 0M15 12v1.300M19 12v1.300" fill="none" stroke="#5a3a00" stroke-width="1.300" stroke-linecap="round"/></svg>Tạo nhóm</button>
+      <button data-drawer="roomForm" aria-expanded="false"><svg viewBox="0 0 26 24"><path d="M3 11L13 2l10 9v11H3z" fill="#bcd3f3" stroke="#3c62a8"/><path d="M1 11.500L13 1l12 10.500" fill="none" stroke="#b5452f" stroke-width="2.500"/><path d="M10 22v-7h6v7" fill="#fff" stroke="#3c62a8"/></svg>Tạo phòng</button>
+    </div>
+    <form id="addForm" class="drawer" hidden>
+      <input name="username" placeholder="Tên đăng nhập của bạn" aria-label="Tên đăng nhập của bạn" required maxlength="20" autocapitalize="none">
+      <button>Mời kết bạn</button>
+    </form>
+    <form id="groupForm" class="drawer" hidden>
+      <input name="name" placeholder="Tên nhóm" aria-label="Tên nhóm" required maxlength="50">
+      <div id="groupFriends"></div>
+      <button>Tạo nhóm</button>
+    </form>
+    <form id="roomForm" class="drawer" hidden>
+      <input name="name" placeholder="Tên phòng" aria-label="Tên phòng" required maxlength="50">
+      <input name="topic" placeholder="Chủ đề" aria-label="Chủ đề" maxlength="200">
+      <input name="category" value="Chung" aria-label="Danh mục" required maxlength="40">
+      <button>Tạo phòng</button>
+    </form>
+    <div class="sheet" id="pane-buddies"></div>
+    <div class="sheet" id="pane-convs" hidden></div>
+    <div class="sheet" id="pane-rooms" hidden></div>
+    <div class="foot" id="conn" role="status">Đang kết nối…</div>
+  </section>
+
+  <section id="chat" class="win">
+    <div class="bar"><img class="face" alt="" data-face="online"><span id="chatName">Tin nhắn</span></div>
+    <div class="menu">
+      <button id="back">Danh sách</button>
+      <button id="leave" hidden>Rời</button>
+      <form id="inviteForm" hidden><input name="username" placeholder="Tên đăng nhập" aria-label="Mời vào nhóm" required maxlength="20" autocapitalize="none"><button>Mời vào nhóm</button></form>
+      <button id="toggleLog" class="push" aria-pressed="false">Nhật ký</button>
+    </div>
+    <p id="blank"><img alt="" data-face="offline">Chọn một người bạn để nhắn tin, hoặc mở tab Phòng để tán gẫu với cả xóm.</p>
+    <div class="talk" id="talk" hidden>
+      <div class="left">
+        <div class="whom" id="whom"></div>
+        <div id="msgs" class="sheet" aria-live="polite"></div>
+        <div id="typing"></div>
+        <div class="format">
+          <div id="picker" hidden></div>
+          <button type="button" id="smile" aria-expanded="false"><img class="face" id="smileIcon" alt=""> Biểu cảm</button>
+          <button type="button" id="buzz">BUZZ!!</button>
+        </div>
+        <form id="compose">
+          <textarea id="text" maxlength="2000" aria-label="Tin nhắn, Enter để gửi"></textarea>
+          <button>Gửi</button>
+        </form>
+      </div>
+      <div class="right"><div id="peer"></div><div id="mine"></div></div>
+    </div>
+    <div class="foot" id="last"></div>
+  </section>
+
+  <section id="logWin" class="win" hidden>
+    <div class="bar"><span>Nhật ký WebSocket</span></div>
+    <div class="menu"><button id="clearLog">Xoá nhật ký</button></div>
+    <div id="log" class="sheet"></div>
+  </section>
+</main>
+<div id="toast" role="status" hidden></div>
+
+<script src="bieu-cam.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const STATUS = { online: "Trực tuyến", away: "Đi vắng", busy: "Đang bận", offline: "Ngoại tuyến", invisible: "Ẩn mình" };
+const store = sessionStorage; // mỗi tab một phiên: mở 2 tab để thử 2 tài khoản
+let token = store.getItem("xc.token");
+let S, ws, retry = 0, retryTimer, seq = 0, registering = false;
+const pending = new Map();
+
+function resetState() {
+  S = { me: null, buddies: [], incoming: [], outgoing: [], convs: new Map(), rooms: [], msgs: new Map(), done: new Set(), active: null, typing: new Map(), people: new Map(), folded: new Set(), drafts: new Map() };
+}
+
+/** Tạo phần tử; chuỗi luôn thành text node nên nội dung tin không chạy được HTML. */
+function h(tag, props = {}, ...kids) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids.filter((k) => k != null));
+  return el;
+}
+let toastTimer;
+function toast(text) {
+  $("toast").textContent = text; $("toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("toast").hidden = true), 4000);
+}
+/** Chạy thao tác, lỗi thì hiện thông báo của server. */
+const run = (fn) => async (ev) => {
+  ev?.preventDefault?.();
+  try { await fn(ev); } catch (e) { toast(e.message); }
+};
+
+// ---- REST ----
+async function api(method, path, body) {
+  const headers = {};
+  if (token) headers.Authorization = "Bearer " + token;
+  if (body) headers["Content-Type"] = "application/json";
+  let res;
+  try { res = await fetch("/api" + path, { method, headers, body: body && JSON.stringify(body) }); }
+  catch { throw new Error("Không kết nối được máy chủ."); }
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (res.ok) return data;
+  if (res.status === 401 && S.me) endSession("Phiên đã hết hạn, hãy đăng nhập lại.");
+  const d = data?.detail;
+  throw new Error(d?.errors ? `${d.message} (${d.errors.map((e) => e.loc.at(-1)).join(", ")})` : d?.message || `Lỗi ${res.status}`);
+}
+
+// ---- WebSocket ----
+function connect() {
+  clearTimeout(retryTimer);
+  const hidden = store.getItem("xc.invisible") === "1" ? "&status=invisible" : "";
+  const sock = ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?token=${encodeURIComponent(token)}${hidden}`);
+  $("conn").textContent = "Đang kết nối…";
+  sock.onopen = () => { if (sock !== ws) return; $("conn").textContent = "Đã kết nối"; retry = 0; loadAll().catch((e) => toast(e.message)); };
+  sock.onmessage = (e) => {
+    if (sock !== ws) return;
+    const f = JSON.parse(e.data); logFrame("in", f);
+    if (f.type === "ack" || f.type === "error") {
+      const p = pending.get(f.id); pending.delete(f.id);
+      if (f.type === "ack") p?.resolve(f.data); else if (p) p.reject(new Error(f.message)); else toast(f.message);
+    } else EVENTS[f.type]?.(f.data);
+  };
+  sock.onclose = (e) => {
+    if (sock !== ws) return;
+    for (const p of pending.values()) p.reject(new Error("Mất kết nối, chưa rõ lệnh đã được xử lý chưa."));
+    pending.clear();
+    if (e.code === 4401) return endSession("Phiên đã hết hạn, hãy đăng nhập lại.");
+    $("conn").textContent = "Mất kết nối, đang thử lại…";
+    retryTimer = setTimeout(connect, Math.min(30000, 1000 * 2 ** retry++));
+  };
+}
+function command(type, data = {}) {
+  return new Promise((resolve, reject) => {
+    if (ws?.readyState !== WebSocket.OPEN) return reject(new Error("Chưa kết nối, hãy thử lại sau giây lát."));
+    const frame = { type, id: "r-" + ++seq, data };
+    pending.set(frame.id, { resolve, reject });
+    logFrame("out", frame); ws.send(JSON.stringify(frame));
+  });
+}
+function logFrame(dir, f) {
+  const box = $("log");
+  box.prepend(h("details", { className: f.type === "error" ? "err" : dir },
+    h("summary", {}, `${dir === "out" ? "Gửi" : "Nhận"} ${f.type}${f.id ? " " + f.id : ""}`), h("pre", {}, JSON.stringify(f, null, 1))));
+  while (box.childElementCount > 200) box.lastChild.remove();
+}
+
+const EVENTS = {
+  "msg.new": ({ message: m }) => {
+    const c = S.convs.get(m.conv_id);
+    if (m.sender) S.typing.get(m.conv_id)?.delete(m.sender);
+    if (!addMessages(m.conv_id, [m])) return;
+    if (!c) return void loadConvs();
+    c.last_message = m;
+    if (m.sender !== S.me.username && m.kind !== "system") c.unread++;
+    if (m.conv_id === S.active) { drawMessages(); drawTyping(); markRead(); }
+    drawConvs();
+  },
+  "presence.update": (d) => { const b = S.buddies.find((x) => x.username === d.username);
+    if (b?.status === "offline" && d.status !== "offline") toast(`${b.display_name} vừa trực tuyến.`);
+    if (b) Object.assign(b, d); drawBuddies(); drawConvs(); drawHeader(); },
+  typing: ({ conv_id, username, is_typing }) => {
+    const t = S.typing.get(conv_id) ?? new Map(); S.typing.set(conv_id, t);
+    clearTimeout(t.get(username)); t.delete(username);
+    if (is_typing) t.set(username, setTimeout(() => { t.delete(username); drawTyping(); }, 5000));
+    drawTyping();
+  },
+  buzz: ({ conv_id, from }) => {
+    toast(`${known(from)?.display_name ?? from} vừa BUZZ bạn!`); buzzSound();
+    if (S.active !== conv_id) openConv(conv_id).catch((e) => toast(e.message));
+    const w = $("chat"); w.classList.remove("shaking"); void w.offsetWidth; w.classList.add("shaking");
+  },
+  "buddy.request": ({ from }) => { toast(`${from.display_name} muốn kết bạn với bạn.`); loadBuddies(); },
+  "buddy.update": () => loadBuddies(),
+  "conv.update": ({ conversation: c }) => { S.convs.set(c.id, c); drawConvs(); drawHeader(); },
+  "conv.removed": ({ conv_id }) => dropConv(conv_id),
+  "room.presence": () => { clearTimeout(EVENTS.t); EVENTS.t = setTimeout(() => { loadConvs().then(loadPeople); loadRooms(); }, 400); },
+};
+
+// ---- Dữ liệu ----
+const quiet = (fn) => async () => { try { await fn(); } catch (e) { if (S.me) toast(e.message); } };
+const loadBuddies = quiet(async () => { Object.assign(S, await api("GET", "/buddies")); drawBuddies(); drawConvs(); drawHeader(); });
+const loadConvs = quiet(async () => { S.convs = new Map((await api("GET", "/conversations")).map((c) => [c.id, c])); drawConvs(); drawHeader(); });
+const loadRooms = quiet(async () => { S.rooms = await api("GET", "/rooms"); drawRooms(); });
+async function loadAll() {
+  S.me = await api("GET", "/me"); drawMe();
+  await Promise.all([loadBuddies(), loadConvs(), loadRooms()]);
+  S.msgs.clear(); S.done.clear(); // có thể đã lỡ tin khi mất kết nối
+  if (S.active && S.convs.has(S.active)) await openConv(S.active);
+}
+/** Gộp tin theo id (tránh trùng); trả true nếu có tin mới. */
+function addMessages(convId, list) {
+  const map = S.msgs.get(convId) ?? new Map(); S.msgs.set(convId, map);
+  const before = map.size;
+  for (const m of list) map.set(m.id, m);
+  return map.size > before;
+}
+const sorted = (convId) => [...(S.msgs.get(convId)?.values() ?? [])].sort((a, b) => a.id - b.id);
+async function loadHistory(convId, older) {
+  const first = older ? sorted(convId)[0]?.id : null;
+  const page = await api("GET", `/conversations/${convId}/messages?limit=50${first ? "&before_id=" + first : ""}`);
+  addMessages(convId, page);
+  if (page.length < 50) S.done.add(convId);
+}
+async function openConv(id) {
+  if (id !== S.active) { stopTyping(); S.drafts.set(S.active, $("text").value); $("text").value = S.drafts.get(id) ?? ""; } // nháp riêng từng cuộc trò chuyện
+  S.active = id; $("app").classList.add("chatting");
+  drawHeader(); drawConvs(); drawMessages(); drawTyping();
+  await loadHistory(id);
+  if (S.active !== id) return;
+  drawMessages(); markRead(); loadPeople(); $("text").focus();
+}
+function markRead() {
+  const c = S.convs.get(S.active), last = sorted(S.active).at(-1);
+  if (!c?.unread || !last || document.hidden) return;
+  c.unread = 0; drawConvs();
+  api("POST", `/conversations/${c.id}/read`, { last_id: last.id }).catch((e) => toast(e.message));
+}
+function dropConv(id) {
+  S.convs.delete(id); S.msgs.delete(id);
+  if (S.active === id) { S.active = null; $("app").classList.remove("chatting"); }
+  drawConvs(); drawHeader(); loadRooms();
+}
+
+// ---- Vẽ ----
+/** Mặt cười đội nón lá, tự vẽ cho XómChat; offline thì xám, nhắm mắt, bỏ nón. */
+function faceUri(status) {
+  const on = status !== "offline";
+  const [fill, line] = on ? ["#ffd042", "#a86f00"] : ["#dcdcd8", "#8b8b86"];
+  const eyes = on ? '<path d="M7.500 11v1.500M12.500 11v1.500"/>' : '<path d="M6 11.500h2.500M11.500 11.500h2.500"/>';
+  const mouth = status === "online" ? "M6.500 14.500q3.500 3 7 0" : "M7.500 15.500h5";
+  const hat = on ? '<path d="M10 .800L19.200 8Q10 10.800.800 8z" fill="#f1dfb4" stroke="#94703a"/>' : "";
+  const mark = status === "busy" ? '<circle cx="15.500" cy="15.500" r="4" fill="#d8261d" stroke="#fff"/><path d="M13.500 15.500h4" stroke="#fff" stroke-width="1.500"/>'
+    : status === "away" ? '<circle cx="15.500" cy="15.500" r="4" fill="#fff" stroke="#6a66b8"/><path d="M15.500 13.500v2h1.500" fill="none" stroke="#33307a"/>' : "";
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="12" r="7" fill="${fill}" stroke="${line}"/><g fill="none" stroke="#4d3300" stroke-width="1.300" stroke-linecap="round">${eyes}<path d="${mouth}"/></g>${hat}${mark}</svg>`);
+}
+const seen = (status) => (status === "invisible" ? "offline" : status);
+const face = (status) => h("img", { className: "face", src: faceUri(seen(status)), alt: STATUS[status], title: STATUS[status] });
+function avatar(u, big) {
+  const el = h("div", { className: "ava" + (big ? " big" : "") }, (u.display_name || "?")[0].toUpperCase());
+  el.style.background = u.avatar_color; return el;
+}
+const EMO_KEYS = new Map([...EMO].map(([code, e]) => [code.toLowerCase(), e]));
+const emoImg = (e, code) => h("img", { className: "emo", src: e.src, alt: code, title: `${e.name}  ${code}` });
+const EMO_RE = new RegExp("(" + ["[:=]\\){2,}", ":\\({2,}", ...[...EMO.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))].join("|") + ")(?=\\s|$)", "gi");
+/** Đổi gõ tắt thành hình biểu cảm (bieu-cam.js); phần còn lại vẫn là chữ thuần. */
+function richText(text) {
+  return text.split(EMO_RE).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const key = part.toLowerCase().replace(/([()])\1+$/, "$1$1");
+    return emoImg(EMO_KEYS.get(key), part);
+  });
+}
+const buddyOf = (c) => c.kind === "dm" ? S.buddies.find((b) => c.members.includes(b.username)) : null;
+/** Thông tin đã biết về một người (mình, bạn bè, hoặc thành viên phòng đang mở). */
+const known = (name) => name === S.me.username ? S.me : S.buddies.find((b) => b.username === name) ?? S.people.get(name);
+const button = (text, fn, className = "") => h("button", { type: "button", className, onclick: run(fn) }, text);
+/** Mục gập/mở kiểu cây; nhớ mục nào đang gập qua các lần vẽ lại. */
+function branch(key, title, rows) {
+  const d = h("details", { open: !S.folded.has(key) }, h("summary", {}, title), ...rows);
+  d.ontoggle = () => (d.open ? S.folded.delete(key) : S.folded.add(key));
+  return d;
+}
+function drawMe() {
+  const m = S.me;
+  $("meAva").replaceChildren(avatar(m)); $("meFace").replaceChildren(face(m.status));
+  $("meName").textContent = m.display_name; $("meName").title = "@" + m.username;
+  $("status").value = m.status; if (document.activeElement !== $("statusMsg")) $("statusMsg").value = m.status_msg;
+}
+function drawConvs() {
+  const when = (c) => c.last_message ? c.last_message.id : 0;
+  const list = [...S.convs.values()].sort((a, b) => when(b) - when(a));
+  const row = (c) => {
+    const b = buddyOf(c), m = c.last_message;
+    const el = h("div", { className: "row" }, h("button", { type: "button", className: "open", onclick: run(() => openConv(c.id)) }, b ? face(b.status) : null,
+      h("span", {}, c.unread ? h("b", {}, c.name) : c.name, " ", h("small", {}, m ? "- " + (m.sender ? m.sender + ": " : "") + m.text : "")), c.unread ? h("span", { className: "badge" }, String(c.unread)) : null));
+    el.setAttribute("aria-current", c.id === S.active); return el;
+  };
+  const parts = [["dm", "Tin nhắn riêng"], ["group", "Nhóm"], ["room", "Phòng đã vào"]].map(([kind, title]) => [kind, title, list.filter((c) => c.kind === kind)]).filter((p) => p[2].length);
+  $("pane-convs").replaceChildren(...(parts.length ? parts.map(([k, t, cs]) => branch("c-" + k, `${t} (${cs.length})`, cs.map(row)))
+    : [h("p", { className: "empty" }, "Chưa có cuộc trò chuyện nào. Mở tab Phòng để vào một phòng.")]));
+  const n = list.reduce((s, c) => s + c.unread, 0);
+  document.title = n ? `(${n}) XómChat` : "XómChat";
+  document.querySelector("[data-tab=convs]").textContent = n ? `Trò chuyện (${n})` : "Trò chuyện";
+}
+function drawBuddies() {
+  const act = (method, path) => async () => { await api(method, path); await loadBuddies(); };
+  const note = (u) => u.status_msg || (u.status === "online" || u.status === "offline" ? "" : STATUS[u.status]);
+  const label = (u) => h("span", {}, u.status === "offline" ? u.display_name : h("b", {}, u.display_name), note(u) ? h("small", {}, " - " + note(u)) : null);
+  const still = (u, ...btns) => h("div", { className: "row" }, h("div", { className: "open" }, face(u.status), h("span", { title: "@" + u.username }, u.display_name)), ...btns);
+  const out = [];
+  if (S.incoming.length) out.push(branch("in", `Muốn kết bạn với bạn (${S.incoming.length})`, S.incoming.map((u) => still(u,
+    button("Đồng ý", act("POST", `/buddies/requests/${u.username}/accept`)), button("Từ chối", act("POST", `/buddies/requests/${u.username}/decline`))))));
+  const awake = (u) => u.status !== "offline";
+  for (const g of new Set(S.buddies.map((b) => b.group_name))) {
+    const us = S.buddies.filter((b) => b.group_name === g).sort((a, b) => awake(b) - awake(a) || a.display_name.localeCompare(b.display_name, "vi"));
+    out.push(branch("g-" + g, `${g} (${us.filter(awake).length}/${us.length})`, us.map((u) => h("div", { className: "row" },
+      h("button", { type: "button", className: "open", title: "Nhắn tin cho @" + u.username, onclick: run(async () => { const c = await api("POST", "/conversations/dm", { username: u.username }); S.convs.set(c.id, c); await openConv(c.id); }) }, face(u.status), label(u)),
+      button("Xoá", async () => { if (confirm(`Xoá ${u.display_name} khỏi danh sách bạn?`)) await act("DELETE", `/buddies/${u.username}`)(); }, "quiet")))));
+  }
+  if (S.outgoing.length) out.push(branch("out", `Đang chờ trả lời (${S.outgoing.length})`, S.outgoing.map((u) => still(u, button("Thu hồi", act("DELETE", `/buddies/${u.username}`))))));
+  if (!out.length) out.push(h("p", { className: "empty" }, "Chưa có bạn nào. Bấm Thêm bạn và nhập tên đăng nhập. Muốn thử một mình, mở thêm một tab rồi tạo tài khoản thứ hai."));
+  $("pane-buddies").replaceChildren(...out);
+  document.querySelector("[data-tab=buddies]").textContent = S.incoming.length ? `Bạn bè (${S.incoming.length})` : "Bạn bè";
+  const checked = new Set([...$("groupFriends").querySelectorAll(":checked")].map((x) => x.value));
+  $("groupFriends").replaceChildren(...(S.buddies.length ? S.buddies.map((b) => h("label", { className: "check" },
+    h("input", { type: "checkbox", value: b.username, checked: checked.has(b.username) }), b.display_name)) : [h("small", {}, "Chưa có bạn để thêm, nhóm sẽ chỉ có bạn.")]));
+}
+function drawRooms() {
+  $("pane-rooms").replaceChildren(...[...new Set(S.rooms.map((r) => r.category))].map((cat) => {
+    const rooms = S.rooms.filter((r) => r.category === cat);
+    return branch("r-" + cat, `${cat} (${rooms.length})`, rooms.map((r) => h("div", { className: "row" }, h("button", { type: "button", className: "open", title: r.topic, onclick: run(async () => {
+      if (!S.convs.has(r.id)) { const j = await api("POST", `/rooms/${r.id}/join`); S.convs.set(r.id, j.conversation); loadRooms(); }
+      await openConv(r.id);
+    }) }, h("span", {}, S.convs.has(r.id) ? h("b", {}, r.name) : r.name), h("small", {}, `${r.online_count}/${r.member_count}`)))));
+  }));
+}
+function drawHeader() {
+  const c = S.convs.get(S.active);
+  $("talk").hidden = !c; $("blank").hidden = !!c;
+  $("leave").hidden = !c || c.kind === "dm"; $("inviteForm").hidden = c?.kind !== "group";
+  $("chatName").textContent = c ? c.name : "Tin nhắn";
+  if (!c) { $("last").textContent = ""; return; }
+  const b = buddyOf(c);
+  $("leave").textContent = c.kind === "group" ? "Rời nhóm" : "Rời phòng"; $("buzz").hidden = c.kind !== "dm";
+  if (c.kind === "dm") {
+    $("whom").replaceChildren(...(b ? [face(b.status), h("span", {}, h("b", {}, b.display_name), ` (${b.username}) - ${b.status_msg || STATUS[b.status]}`)] : [h("span", {}, "Người này không còn trong danh sách bạn")]));
+    $("peer").replaceChildren(...(b ? [avatar(b, true)] : []));
+  } else {
+    $("whom").replaceChildren(h("span", { title: c.topic }, c.topic || `Nhóm ${c.name}`));
+    $("peer").replaceChildren(h("b", {}, `Thành viên (${c.members.length})`), h("div", { className: "sheet" }, ...c.members.map((name) => {
+      const u = known(name); return h("div", { className: "p", title: "@" + name }, u ? face(u.status) : null, h("span", {}, u ? u.display_name : name));
+    })));
+  }
+  $("mine").replaceChildren(avatar(S.me, true)); $("mine").hidden = c.kind !== "dm";
+}
+/** Lấy trạng thái thành viên phòng: "vào phòng" gọi lại vô hại khi đã ở trong phòng. */
+const loadPeople = quiet(async () => {
+  const c = S.convs.get(S.active); if (c?.kind !== "room") return;
+  const j = await api("POST", `/rooms/${c.id}/join`);
+  S.people = new Map(j.members.map((u) => [u.username, u])); c.members = j.conversation.members;
+  drawHeader();
+});
+function drawMessages(keep) {
+  const box = $("msgs"), id = S.active, fromEnd = box.scrollHeight - box.scrollTop;
+  const hm = (t) => t.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  const all = sorted(id);
+  const items = all.map((m) => {
+    if (m.kind === "system") return h("p", { className: "msg system" }, m.text);
+    const time = new Date(m.created_at), rung = m.kind === "buzz";
+    return h("p", { className: `msg${m.sender === S.me.username ? " mine" : ""}${rung ? " rung" : ""}` }, h("b", {}, (m.sender ?? "Đã xoá") + ": "),
+      ...(rung ? [h("strong", {}, "BUZZ!!")] : richText(m.text)), h("time", { dateTime: m.created_at, title: time.toLocaleString("vi-VN") }, hm(time)));
+  });
+  if (S.msgs.get(id)?.size && !S.done.has(id)) items.unshift(button("Xem tin cũ hơn", async () => { await loadHistory(id, true); if (S.active === id) drawMessages(true); }));
+  box.replaceChildren(...items);
+  box.scrollTop = keep ? box.scrollHeight - fromEnd : box.scrollHeight;
+  const got = all.filter((m) => m.sender && m.sender !== S.me.username).at(-1);
+  $("last").textContent = got ? "Tin nhận gần nhất lúc " + new Date(got.created_at).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "";
+}
+function drawTyping() {
+  const names = [...(S.typing.get(S.active)?.keys() ?? [])];
+  $("typing").textContent = names.length ? names.join(", ") + " đang gõ…" : "";
+}
+/** Tiếng rè ngắn khi bị BUZZ, tạo bằng WebAudio (không dùng âm thanh có sẵn). */
+function buzzSound() {
+  try {
+    const a = new AudioContext(), g = a.createGain(); g.connect(a.destination); g.gain.value = 0.06;
+    for (const at of [0, 0.22]) { const o = a.createOscillator(); o.type = "sawtooth"; o.frequency.value = 95; o.connect(g); o.start(a.currentTime + at); o.stop(a.currentTime + at + 0.16); }
+    setTimeout(() => a.close(), 800);
+  } catch { /* trình duyệt chặn âm thanh thì thôi */ }
+}
+function setSkin(name) {
+  document.documentElement.dataset.skin = name; $("skin").value = name;
+  try { localStorage.setItem("xc.skin", name); } catch { /* không lưu được thì thôi */ }
+}
+function openDrawer(id) {
+  document.querySelectorAll("[data-drawer]").forEach((b) => { const on = b.dataset.drawer === id; b.setAttribute("aria-expanded", on); $(b.dataset.drawer).hidden = !on; });
+  if (id) $(id).querySelector("input").focus();
+}
+
+// ---- Thao tác ----
+function showLogin(message) {
+  openDrawer(null);
+  $("app").hidden = true; $("login").hidden = false;
+  $("loginError").hidden = !message; $("loginError").textContent = message || "";
+}
+function endSession(message) {
+  const old = ws; ws = null; old?.close(); clearTimeout(retryTimer);
+  token = null; $("text").value = ""; store.removeItem("xc.token"); resetState(); $("log").replaceChildren(); showLogin(message);
+}
+function start() { $("login").hidden = true; $("app").hidden = false; $("app").classList.remove("chatting"); drawHeader(); connect(); }
+
+$("switchMode").onclick = () => {
+  registering = !registering; const f = $("loginForm");
+  $("nameField").hidden = !registering; f.display_name.required = registering;
+  f.password.autocomplete = registering ? "new-password" : "current-password";
+  $("loginBtn").textContent = registering ? "Tạo tài khoản" : "Đăng nhập";
+  $("switchMode").textContent = registering ? "Tôi đã có tài khoản" : "Tạo tài khoản mới";
+};
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target; $("loginBtn").disabled = true;
+  try {
+    const body = { username: f.username.value.trim(), password: f.password.value };
+    if (registering) body.display_name = f.display_name.value;
+    const r = await api("POST", registering ? "/auth/register" : "/auth/login", body);
+    token = r.token; store.setItem("xc.token", token); store.setItem("xc.invisible", f.invisible.checked ? "1" : "0");
+    f.password.value = ""; start();
+  } catch (err) { showLogin(err.message); } finally { $("loginBtn").disabled = false; }
+};
+$("logout").onclick = run(async () => {
+  const old = ws; ws = null; clearTimeout(retryTimer);
+  try { await api("POST", "/auth/logout"); } finally { old?.close(); endSession(); }
+});
+const setStatus = run(async () => {
+  const status = $("status").value;
+  const r = await command("presence.set", { status, status_msg: $("statusMsg").value });
+  store.setItem("xc.invisible", status === "invisible" ? "1" : "0"); S.me = r.user; drawMe(); drawHeader();
+});
+$("status").onchange = setStatus; $("statusForm").onsubmit = (e) => { setStatus(e); $("statusMsg").blur(); };
+document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach((x) => { x.setAttribute("aria-selected", x === b); $("pane-" + x.dataset.tab).hidden = x !== b; });
+  openDrawer(null); if (b.dataset.tab === "rooms") loadRooms();
+}));
+$("addForm").onsubmit = run(async (e) => { const f = e.target; Object.assign(S, await api("POST", "/buddies/requests", { username: f.username.value.trim() })); f.reset(); openDrawer(null); drawBuddies(); });
+$("groupForm").onsubmit = run(async (e) => {
+  const f = e.target, members = [...f.querySelectorAll(":checked")].map((x) => x.value);
+  const c = await api("POST", "/groups", { name: f.name.value, members }); S.convs.set(c.id, c); f.reset(); openDrawer(null); await openConv(c.id);
+});
+$("roomForm").onsubmit = run(async (e) => {
+  const f = e.target, c = await api("POST", "/rooms", { name: f.name.value, topic: f.topic.value, category: f.category.value });
+  S.convs.set(c.id, c); f.reset(); openDrawer(null); loadRooms(); await openConv(c.id);
+});
+$("inviteForm").onsubmit = run(async (e) => { const f = e.target; await api("POST", `/groups/${S.active}/members`, { username: f.username.value.trim() }); f.reset(); });
+$("leave").onclick = run(async () => {
+  const c = S.convs.get(S.active);
+  if (!confirm(`Rời "${c.name}"?`)) return;
+  await api(c.kind === "group" ? "DELETE" : "POST", c.kind === "group" ? `/groups/${c.id}/members/me` : `/rooms/${c.id}/leave`);
+  dropConv(c.id);
+});
+
+let typingAt = 0, typingConv = null;
+function stopTyping() { if (typingConv) command("typing", { conv_id: typingConv, is_typing: false }).catch(() => {}); typingConv = null; typingAt = 0; }
+$("text").oninput = () => {
+  if (!$("text").value) return stopTyping();
+  if (Date.now() - typingAt < 2500 && typingConv === S.active) return;
+  typingAt = Date.now(); typingConv = S.active; command("typing", { conv_id: S.active, is_typing: true }).catch(() => {});
+};
+$("text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("compose").requestSubmit(); } };
+$("compose").onsubmit = run(async () => {
+  const box = $("text"), text = box.value; if (!text.trim()) return;
+  box.value = ""; stopTyping();
+  try { await command("msg.send", { conv_id: S.active, text, client_msg_id: "c-" + Date.now() + "-" + seq }); }
+  catch (e) { if (!box.value) box.value = text; throw e; }
+});
+$("buzz").onclick = run(() => command("buzz", { conv_id: S.active }));
+$("back").onclick = () => { S.drafts.set(S.active, $("text").value); $("text").value = ""; stopTyping(); S.active = null; $("app").classList.remove("chatting"); drawHeader(); drawConvs(); };
+$("toggleLog").onclick = () => { const on = $("logWin").hidden; $("logWin").hidden = !on; $("app").classList.toggle("logging", on); $("toggleLog").setAttribute("aria-pressed", on); };
+$("clearLog").onclick = () => $("log").replaceChildren();
+document.addEventListener("visibilitychange", () => S.active && markRead());
+
+document.querySelectorAll("[data-drawer]").forEach((b) => (b.onclick = () => openDrawer(b.getAttribute("aria-expanded") === "true" ? null : b.dataset.drawer)));
+document.querySelectorAll("[data-face]").forEach((i) => (i.src = faceUri(i.dataset.face)));
+$("smileIcon").src = EMO.get(":)").src;
+$("favicon").href = faceUri("online");
+$("skin").onchange = () => setSkin($("skin").value);
+const showPicker = (on) => { $("picker").hidden = !on; $("smile").setAttribute("aria-expanded", on); };
+$("smile").onclick = () => showPicker($("picker").hidden);
+$("picker").append(...[...EMO].map(([code, e]) => h("button", { type: "button", onclick: () => {
+  const t = $("text"), at = t.selectionStart, pre = t.value.slice(0, at);
+  t.setRangeText((pre && !/\s$/.test(pre) ? " " : "") + code + " ", at, t.selectionEnd, "end"); showPicker(false); t.focus();
+} }, emoImg(e, code))));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("picker").hidden) { showPicker(false); $("smile").focus(); } });
+document.addEventListener("click", (e) => { if (!e.target.closest(".format")) showPicker(false); });
+
+let skin = "oai"; try { skin = localStorage.getItem("xc.skin") || skin; } catch { /* bỏ qua */ }
+setSkin(skin);
+resetState();
+if (token) start(); else showLogin();
+</script>
+</body>
+</html>

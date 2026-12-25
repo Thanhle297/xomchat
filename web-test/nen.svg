@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">
+  <!-- Đồi cỏ, trời xanh gợi nhớ màn hình nền Windows XP; tự vẽ, không dùng ảnh gốc -->
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a62c9"/><stop offset=".45" stop-color="#5b93e6"/><stop offset="1" stop-color="#cfe3fa"/>
+    </linearGradient>
+    <linearGradient id="far" x2="0" y2="1"><stop offset="0" stop-color="#6f9a6a"/><stop offset="1" stop-color="#5c9440"/></linearGradient>
+    <linearGradient id="hill" x1=".2" x2=".45" y2="1">
+      <stop offset="0" stop-color="#8fc53f"/><stop offset=".4" stop-color="#68a52b"/><stop offset="1" stop-color="#3a7717"/>
+    </linearGradient>
+    <linearGradient id="near" x1="0" x2=".5" y2="1"><stop offset="0" stop-color="#7db934"/><stop offset="1" stop-color="#2f6b12"/></linearGradient>
+    <!-- Mây: nhiễu mịn, kéo ngang, chỉ giữ phần đậm -->
+    <filter id="cloud" x="0" y="0" width="1" height="1">
+      <feTurbulence type="fractalNoise" baseFrequency=".0028 .0085" numOctaves="6" seed="23"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  3.6 1.2 0 0 -2.15"/>
+    </filter>
+    <filter id="grass" x="0" y="0" width="1" height="1">
+      <feTurbulence type="fractalNoise" baseFrequency=".09 .35" numOctaves="3" seed="5"/>
+      <feColorMatrix values="0 0 0 0 .08  0 0 0 0 .22  0 0 0 0 .02  0 1.5 0 0 -.55"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="soft" x="-.3" y="-.6" width="1.6" height="2.2"><feGaussianBlur stdDeviation="38 16"/></filter>
+    <linearGradient id="fade" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#777"/></linearGradient>
+    <mask id="m"><rect width="1600" height="690" fill="url(#fade)"/></mask>
+    <path id="h" d="M0 690C190 640 330 655 520 632 760 603 930 548 1130 560 1330 572 1480 612 1600 604V1000H0z"/>
+    <path id="n" d="M0 812C260 742 520 760 800 806 1080 852 1340 838 1600 772V1000H0z"/>
+    <clipPath id="ch"><use href="#h"/></clipPath>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+  <g mask="url(#m)"><rect width="1600" height="690" filter="url(#cloud)"/></g>
+  <path d="M0 640C90 618 190 612 300 630 420 610 540 612 640 640V720H0z" fill="url(#far)"/>
+  <use href="#h" fill="url(#hill)"/>
+  <g clip-path="url(#ch)" filter="url(#soft)">
+    <ellipse cx="330" cy="735" rx="330" ry="34" fill="#2f6d16" opacity=".5"/>
+    <ellipse cx="1290" cy="690" rx="300" ry="30" fill="#36761a" opacity=".45"/>
+    <ellipse cx="860" cy="655" rx="260" ry="24" fill="#b6dd5c" opacity=".55"/>
+  </g>
+  <use href="#n" fill="url(#near)"/>
+  <use href="#h" filter="url(#grass)" opacity=".5"/>
+</svg>

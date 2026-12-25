@@ -1,20 +1,15 @@
 // Các mảnh giao diện dùng chung.
-import { useEffect, useRef, useState } from "react";
-import { initial, STATUS_LABEL, textOn } from "../format.js";
+import { useLayoutEffect, useRef, useState } from "react";
+
+// Ảnh đại diện giờ là nhà nhỏ; phần vẽ nằm trong House.jsx.
+export { Avatar } from "./House.jsx";
 
 const PATHS = {
-  chat: "M4 5h16v11H9l-5 4z",
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.7 3.5 5.5",
-  room: "M3 11 12 4l9 7M5.5 9.5V20h13V9.5M10 20v-6h4v6",
   close: "M6 6l12 12M18 6 6 18",
   back: "M15 5l-7 7 7 7",
-  send: "M4 12 20 4l-5 16-3.5-6.5z",
   plus: "M12 5v14M5 12h14",
-  exit: "M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9",
-  sound: "M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11",
-  muted: "M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5",
   smile: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14c1.8 2.4 5.2 2.4 7 0M9 9.5v.01M15 9.5v.01",
-  edit: "M4 20l1-4L16 5l3 3L8 19z",
   down: "M12 5v14M6 13l6 6 6-6",
 };
 
@@ -26,23 +21,6 @@ export function Icon({ name, size = 20 }) {
     >
       <path d={PATHS[name]} />
     </svg>
-  );
-}
-
-export function Avatar({ user, name, status, size = "" }) {
-  const label = user?.display_name ?? name;
-  const color = user?.avatar_color ?? "#355070";
-  return (
-    <span className={`avatar ${size}`} style={{ background: color, color: textOn(color) }}>
-      <span aria-hidden="true">{initial(label)}</span>
-      {status && <StatusDot status={status} />}
-    </span>
-  );
-}
-
-export function StatusDot({ status }) {
-  return (
-    <span className={`dot ${status}`} role="img" aria-label={STATUS_LABEL[status]} />
   );
 }
 
@@ -66,16 +44,37 @@ export function ActionButton({ action, onError, children, disabled, ...rest }) {
   );
 }
 
+// Chỗ nhận tiêu điểm khi nút đã mở hộp thoại không còn (rời nhóm...).
+const FALLBACK_FOCUS = ".composer textarea, .sidebar .panel";
+
+function returnFocus(opener) {
+  const lost = () => document.activeElement === document.body;
+  if (!lost()) return;
+  if (opener?.isConnected) opener.focus();
+  for (const element of document.querySelectorAll(FALLBACK_FOCUS)) {
+    if (!lost()) return;
+    element.focus(); // phần tử đang ẩn tự từ chối, thử cái kế tiếp
+  }
+}
+
 /** Hộp thoại có biểu mẫu, dùng <dialog> chuẩn (tự giữ tiêu điểm, Esc để đóng). */
-export function FormDialog({ title, submitLabel, danger, onSubmit, onClose, children }) {
+export function FormDialog({
+  title, submitLabel, cancelLabel = "Hủy", danger, onSubmit, onClose, children,
+}) {
   const ref = useRef(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  // Layout effect: cleanup chạy khi <dialog> còn trong DOM nên close() trả được tiêu điểm.
+  useLayoutEffect(() => {
     const dialog = ref.current;
+    const opener = document.activeElement;
     dialog.showModal();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      // Đợi React gỡ xong: nút mở có thể mất cùng lượt với hộp thoại.
+      queueMicrotask(() => dialog.open || returnFocus(opener));
+    };
   }, []);
 
   const submit = async (event) => {
@@ -105,7 +104,7 @@ export function FormDialog({ title, submitLabel, danger, onSubmit, onClose, chil
         {children}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="dialog-actions">
-          <button type="button" className="button" onClick={onClose}>Hủy</button>
+          <button type="button" className="button" onClick={onClose}>{cancelLabel}</button>
           <button className={`button ${danger ? "danger" : "primary"}`} disabled={busy}>
             {submitLabel}
           </button>

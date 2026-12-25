@@ -1,0 +1,36 @@
+/* --- Đăng nhập: dãy phố đang ngủ ở trên, tên và biểu mẫu ở dưới --- */
+.login { min-height: 100dvh; display: flex; flex-direction: column; background: var(--lime); }
+.login-street { flex: none; min-width: 0; }
+/* Màn hình hẹp chỉ cắt bớt dãy nhà bên phải, không cho cuộn. */
+.login .street-scroll { overflow: hidden; }
+/* Lúc đăng nhập xong chỉ một nhà sáng, cửa sổ xa ở chân trời vẫn tối. */
+.login .street-far-lamp { opacity: 0; }
+.login-gate {
+  display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 48px; align-content: start;
+  width: 100%; max-width: 980px; margin: 0 auto; padding: 32px 24px;
+}
+.login-brand h1 {
+  font: 700 clamp(52px, 8vw, 96px)/1.15 var(--font-sign); color: var(--plate);
+}
+.login-brand p { max-width: 34ch; margin-top: 8px; font-size: 18px; text-wrap: pretty; }
+.login-form { display: grid; align-content: start; gap: 14px; min-width: 0; }
+.login-form h2 { font-size: 22px; }
+.login-form input:not([type="checkbox"]) { min-height: 44px; padding: 0 12px; }
+.login-form .button.primary { width: 100%; min-height: 44px; }
+.notice { padding: 10px 12px; border-radius: var(--radius); background: var(--paper); font-size: 14px; }
+
+/* Màn hình thấp: thu khoảng cách để biểu mẫu không phải cuộn. */
+@media (max-height: 650px) and (min-width: 761px) {
+  .login-gate { padding-block: 16px; }
+  .login-form { gap: 10px; }
+  .login-form input:not([type="checkbox"]) { min-height: 38px; }
+  .login-form .button.primary { min-height: 40px; }
+}
+
+@media (max-width: 760px) {
+  .login-gate { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px 20px 20px; }
+  .login-brand h1 { font-size: 40px; }
+  .login-brand p { max-width: none; margin-top: 2px; font-size: 14px; }
+  .login-form { gap: 10px; }
+  .login-form h2 { font-size: 19px; }
+}

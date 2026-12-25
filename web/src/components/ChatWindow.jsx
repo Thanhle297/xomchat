@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatDay, formatTime, parseText, STATUS_LABEL } from "../format.js";
 import { dmPeer } from "../store.js";
-import Composer from "./Composer.jsx";
-import { ConvAvatar } from "./Sidebar.jsx";
+import { lightOf, streetItems } from "../street.js";
+import Composer, { useDismiss } from "./Composer.jsx";
+import { ConvAvatar, MiniHouse } from "./House.jsx";
 import { ActionButton, Avatar, FormDialog, Icon } from "./ui.jsx";
 
 const GROUP_GAP = 5 * 60 * 1000; // tin cách nhau dưới 5 phút thì gộp một cụm
@@ -12,6 +13,8 @@ export default function ChatWindow({ conv, chat }) {
   const [dialog, setDialog] = useState(null); // invite | leave | unfriend
   const [showMembers, setShowMembers] = useState(false);
   const frame = useRef(null);
+  const membersButton = useRef(null);
+  const menuButton = useRef(null);
   const nameOf = (name) => state.people[name]?.display_name ?? name;
 
   const peerName = conv.kind === "dm" ? dmPeer(conv, state.me) : null;
@@ -32,49 +35,107 @@ export default function ChatWindow({ conv, chat }) {
     );
   }, [buzzed]);
 
+  // Ô cửa khu tập thể tính cùng một quy tắc với dãy phố.
+  const windows = useMemo(
+    () =>
+      conv.kind === "group"
+        ? streetItems(state, null).find((item) => item.convId === conv.id)?.windows
+        : undefined,
+    [conv, state.me, state.buddies, state.people],
+  );
+
   let subtitle = conv.topic || `${conv.members.length} thành viên`;
   if (conv.kind === "dm") {
     subtitle = isBuddy
-      ? [STATUS_LABEL[peer?.status], peer?.status_msg].filter(Boolean).join(" · ")
+      ? [STATUS_LABEL[peer?.status], peer?.status_msg].filter(Boolean).join(". ")
       : "Không còn là bạn bè";
   }
+
+  // Một danh sách cho cả hàng nút (màn rộng) lẫn menu "Tuỳ chọn" (điện thoại).
+  const headerActions = [];
+  if (conv.kind === "dm") {
+    if (isBuddy) {
+      headerActions.push({ key: "unfriend", label: "Hủy kết bạn", run: () => setDialog("unfriend") });
+    }
+  } else {
+    headerActions.push({
+      key: "members",
+      label: `Thành viên (${conv.members.length})`,
+      expanded: showMembers,
+      run: () => setShowMembers(!showMembers),
+    });
+    if (conv.kind === "group") {
+      headerActions.push({ key: "invite", label: "Mời", run: () => setDialog("invite") });
+    }
+    headerActions.push({
+      key: "leave",
+      label: `Rời ${conv.kind === "room" ? "phòng" : "nhóm"}`,
+      run: () => setDialog("leave"),
+    });
+  }
+
+  const closeMembers = () => {
+    setShowMembers(false);
+    // Trả tiêu điểm về nút đang nhìn thấy (nút ở hàng ngang hoặc nút menu).
+    const opener = membersButton.current?.offsetParent ? membersButton : menuButton;
+    opener.current?.focus();
+  };
+
+  // Esc đóng bảng thành viên khi tiêu điểm ở trong bảng, ở nút mở hoặc chưa ở đâu.
+  useEffect(() => {
+    if (!showMembers) return undefined;
+    const onKeyDown = ({ key, target }) => {
+      // Hộp thoại đang mở thì Esc là của hộp thoại.
+      if (key !== "Escape" || document.querySelector("dialog[open]")) return;
+      const fromMenu =
+        target === menuButton.current && target.getAttribute("aria-expanded") !== "true";
+      if (
+        fromMenu || target === membersButton.current || target === document.body ||
+        target.closest(".members")
+      ) {
+        closeMembers();
+      }
+    };
+    // Pha capture: chạy trước khi menu "Tuỳ chọn" kịp tự đóng.
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [showMembers]);
 
   return (
     <main className="chat" ref={frame}>
       <header className="chat-header">
         <button
-          type="button" className="icon-button back" aria-label="Về danh sách"
+          type="button" className="icon-button back" aria-label="Về đầu xóm"
           onClick={() => actions.openConv(null)}
         >
           <Icon name="back" />
         </button>
-        <ConvAvatar conv={conv} peer={peer} showStatus={isBuddy} />
+        <ConvAvatar conv={conv} peer={peer} showStatus={isBuddy} windows={windows} />
         <div className="chat-title">
           <h2 className="ellipsis">{conv.name}</h2>
           <p className="ellipsis">{subtitle}</p>
         </div>
-        {conv.kind === "dm" && isBuddy && (
-          <button type="button" className="button small" onClick={() => setDialog("unfriend")}>
-            Hủy kết bạn
-          </button>
-        )}
-        {conv.kind !== "dm" && (
+        {headerActions.length > 0 && (
           <>
-            <button
-              type="button" className="button small" aria-expanded={showMembers}
-              onClick={() => setShowMembers(!showMembers)}
-            >
-              <Icon name="people" size={16} /> {conv.members.length}
-              <span className="sr-only"> thành viên</span>
-            </button>
-            {conv.kind === "group" && (
-              <button type="button" className="button small" onClick={() => setDialog("invite")}>
-                Mời
-              </button>
-            )}
-            <button type="button" className="button small" onClick={() => setDialog("leave")}>
-              Rời {conv.kind === "room" ? "phòng" : "nhóm"}
-            </button>
+            <div className="chat-actions">
+              {headerActions.map((action) => (
+                <button
+                  key={action.key} type="button" className="button small"
+                  ref={action.key === "members" ? membersButton : undefined}
+                  aria-expanded={action.expanded} onClick={action.run}
+                >
+                  {action.key === "members" ? (
+                    <>
+                      <Icon name="people" size={16} /> {conv.members.length}
+                      <span className="sr-only"> thành viên</span>
+                    </>
+                  ) : (
+                    action.label
+                  )}
+                </button>
+              ))}
+            </div>
+            <HeaderMenu actions={headerActions} buttonRef={menuButton} />
           </>
         )}
       </header>
@@ -87,10 +148,13 @@ export default function ChatWindow({ conv, chat }) {
               ? `${typing.length} người đang gõ…`
               : typing.length > 0 && `${typing.join(" và ")} đang gõ…`}
           </p>
-          <Composer conv={conv} actions={actions} online={state.connection === "online"} />
+          <Composer
+            me={state.me.username} conv={conv} actions={actions}
+            online={state.connection === "online"}
+          />
         </section>
         {showMembers && conv.kind !== "dm" && (
-          <Members conv={conv} state={state} />
+          <Members conv={conv} state={state} onClose={closeMembers} />
         )}
       </div>
 
@@ -126,6 +190,48 @@ export default function ChatWindow({ conv, chat }) {
   );
 }
 
+function HeaderMenu({ actions, buttonRef }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useDismiss(open, box, () => setOpen(false), buttonRef);
+
+  const pick = (action) => {
+    setOpen(false);
+    // Đưa tiêu điểm về nút menu trước, để hộp thoại đóng lại thì trả về đúng chỗ.
+    buttonRef.current.focus();
+    action.run();
+  };
+
+  return (
+    <div
+      className="chat-menu" ref={box}
+      onBlur={(event) => {
+        // Tab ra khỏi menu thì đóng. Bấm chuột trên Safari không có relatedTarget.
+        const next = event.relatedTarget;
+        if (next && !box.current.contains(next)) setOpen(false);
+      }}
+    >
+      <button
+        type="button" className="button small" ref={buttonRef}
+        aria-expanded={open} onClick={() => setOpen(!open)}
+      >
+        Tuỳ chọn
+      </button>
+      {open && (
+        <ul>
+          {actions.map((action) => (
+            <li key={action.key}>
+              <button type="button" aria-expanded={action.expanded} onClick={() => pick(action)}>
+                {action.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function InviteDialog({ conv, state, actions, nameOf, onClose }) {
   const candidates = state.buddies.filter((b) => !conv.members.includes(b.username));
   return (
@@ -147,11 +253,24 @@ function InviteDialog({ conv, state, actions, nameOf, onClose }) {
   );
 }
 
-function Members({ conv, state }) {
+function Members({ conv, state, onClose }) {
   const buddies = new Set(state.buddies.map((b) => b.username));
+  const close = useRef(null);
+  // Ở điện thoại bảng này phủ lên khung chat nên đưa tiêu điểm vào nút đóng.
+  useEffect(() => {
+    if (matchMedia("(max-width: 760px)").matches) close.current.focus();
+  }, []);
   return (
     <aside className="members" aria-label="Thành viên">
-      <h3>Thành viên</h3>
+      <div className="members-head">
+        <h3>Thành viên</h3>
+        <button
+          type="button" className="icon-button" ref={close}
+          aria-label="Đóng danh sách thành viên" onClick={onClose}
+        >
+          <Icon name="close" size={16} />
+        </button>
+      </div>
       <ul>
         {conv.members.map((name) => {
           const user = state.people[name];
@@ -179,12 +298,39 @@ function MessageList({ conv, state, actions, nameOf }) {
   const anchor = useRef(null); // chiều cao trước khi chèn tin cũ
   const [behind, setBehind] = useState(false);
   const last = items.at(-1);
+  const buddies = new Set(state.buddies.map((b) => b.username));
+  // Chỉ biết đèn của bạn bè và người cùng phòng.
+  const lightFor = (name) => {
+    const known = buddies.has(name) || (conv.kind === "room" && conv.members.includes(name));
+    const status = state.people[name]?.status;
+    return known && status ? lightOf(status) : "unknown";
+  };
   const lastKey = last && (last.id ?? last.client_msg_id);
 
   const toBottom = () => {
     box.current.scrollTop = box.current.scrollHeight;
     setBehind(false);
   };
+
+  const measure = () => {
+    const { scrollHeight, scrollTop, clientHeight } = box.current;
+    atBottom.current = scrollHeight - scrollTop - clientHeight < 60;
+    if (atBottom.current) setBehind(false);
+  };
+
+  // Khung tin đổi chiều cao (dãy phố, bàn phím ảo, ô soạn, cỡ cửa sổ) mà đang ở
+  // cuối thì vẫn ở cuối.
+  const height = useRef(0);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => {
+      height.current = box.current.clientHeight;
+      if (atBottom.current) toBottom();
+      else measure();
+    });
+    height.current = box.current.clientHeight;
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, []);
 
   // Chèn tin cũ vào đầu: giữ nguyên chỗ đang đọc.
   useLayoutEffect(() => {
@@ -201,15 +347,14 @@ function MessageList({ conv, state, actions, nameOf }) {
   }, [lastKey, last?.error]);
 
   const onScroll = () => {
-    const { scrollHeight, scrollTop, clientHeight } = box.current;
-    atBottom.current = scrollHeight - scrollTop - clientHeight < 60;
-    if (atBottom.current) setBehind(false);
+    // Sự kiện cuộn đến lúc khung vừa đổi cỡ thì để ResizeObserver xử lý.
+    if (box.current.clientHeight === height.current) measure();
   };
 
   const loadOlder = async () => {
-    const height = box.current.scrollHeight;
+    const before = box.current.scrollHeight;
     const load = actions.loadOlder(conv.id);
-    anchor.current = height;
+    anchor.current = before;
     try {
       await load;
     } catch (error) {
@@ -232,8 +377,9 @@ function MessageList({ conv, state, actions, nameOf }) {
         )}
         {items.map((message, i) => {
           const previous = items[i - 1];
-          const newDay =
-            !previous || formatDay(previous.created_at) !== formatDay(message.created_at);
+          const newDay = startsDay(previous, message);
+          const next = items[i + 1];
+          const mine = message.sender === state.me.username;
           return (
             <Fragment key={message.client_msg_id && message.sender === state.me.username
               ? message.client_msg_id : message.id}
@@ -243,8 +389,10 @@ function MessageList({ conv, state, actions, nameOf }) {
                 message={message}
                 user={state.people[message.sender]}
                 name={message.sender && nameOf(message.sender)}
-                mine={message.sender === state.me.username}
+                mine={mine}
+                light={mine ? undefined : lightFor(message.sender)}
                 first={newDay || startsGroup(previous, message)}
+                last={!next || startsDay(message, next) || startsGroup(message, next)}
                 showName={conv.kind !== "dm"}
                 actions={actions}
               />
@@ -261,32 +409,57 @@ function MessageList({ conv, state, actions, nameOf }) {
   );
 }
 
+function startsDay(previous, message) {
+  return !previous || formatDay(previous.created_at) !== formatDay(message.created_at);
+}
+
 function startsGroup(previous, message) {
   return (
     previous.kind !== "text" ||
+    message.kind !== "text" ||
     previous.sender !== message.sender ||
     new Date(message.created_at) - new Date(previous.created_at) > GROUP_GAP
   );
 }
 
-function Message({ message, user, name, mine, first, showName, actions }) {
+function Message({ message, user, name, mine, light, first, last, showName, actions }) {
+  const time = message.created_at && (
+    <time dateTime={message.created_at}>{formatTime(message.created_at)}</time>
+  );
   if (message.kind === "system") {
-    return <p className="system">{message.text} · {formatTime(message.created_at)}</p>;
+    return <p className="system">{message.text} {time}</p>;
   }
   if (message.kind === "buzz") {
     return (
       <p className="buzz-line">
-        <strong>BUZZ!</strong> {mine ? "Bạn" : name} · {formatTime(message.created_at)}
+        <i className="bell-dot" aria-hidden="true" />
+        <strong>BUZZ!</strong> {mine ? "Bạn" : name} {time}
       </p>
     );
   }
   const pending = !message.id;
+  const sentAt = `${formatDay(message.created_at)} ${formatTime(message.created_at)}`;
+  // Giữa cụm thì giấu giờ, rê chuột hoặc chạm vào tin mới hiện.
+  const tucked = !last && !pending;
   return (
     <div className={`message ${mine ? "mine" : ""} ${first ? "first" : ""}`}>
-      {!mine && (first ? <Avatar user={user} name={name} size="small" /> : <span className="avatar-gap" />)}
+      {!mine &&
+        (first ? (
+          // Ẩn với trình đọc màn hình để không đọc trạng thái ở mỗi cụm.
+          <span className="avatar small" aria-hidden="true">
+            <MiniHouse
+              username={user?.username ?? message.sender} color={user?.avatar_color} light={light}
+            />
+          </span>
+        ) : (
+          <span className="avatar-gap" />
+        ))}
       <div className="message-main">
         {first && !mine && showName && <span className="sender">{name}</span>}
-        <div className={`bubble ${pending ? "pending" : ""} ${message.error ? "failed" : ""}`}>
+        <div
+          className={`bubble ${tucked ? "tucked" : ""} ${pending ? "pending" : ""} ${message.error ? "failed" : ""}`}
+          title={sentAt} tabIndex={-1}
+        >
           {/* React tự thoát ký tự HTML nên nội dung luôn là văn bản thuần. */}
           {parseText(message.text).map((part, i) =>
             part.type === "link" ? (
@@ -297,7 +470,9 @@ function Message({ message, user, name, mine, first, showName, actions }) {
               part.value
             ),
           )}
-          <time>{pending && !message.error ? "Đang gửi" : formatTime(message.created_at)}</time>
+          <time dateTime={message.created_at} title={sentAt}>
+            {pending && !message.error ? "Đang gửi" : formatTime(message.created_at)}
+          </time>
         </div>
         {message.error && (
           <p className="error" role="alert">
